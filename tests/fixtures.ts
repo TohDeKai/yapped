@@ -98,7 +98,7 @@ export function groupYear(year = 2026, days = 120) {
   const out: unknown[] = [];
   let seed = 11;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const people = [ME, ME, ME, THEM, THEM, MEI, MEI, BEN, ZED];
+  const people = [ME, ME, ME, ME, ME, THEM, THEM, THEM, THEM, MEI, MEI, MEI, BEN, BEN, ZED];
   const lines = ['HAHAHA', 'ok', 'where are we meeting?', 'reaching', 'lol', 'gn', 'alr lah', 'who is in?', 'can', 'HAHAHAHA so funny', 'what time ah', 'see you all'];
   for (let d = 0; d < days; d++) {
     const day = new Date(Date.UTC(year, 0, 1 + d * 2)).toISOString().slice(0, 10);
@@ -109,7 +109,12 @@ export function groupYear(year = 2026, days = 120) {
       const hh = String(Math.min(23, Math.floor(minute / 60))).padStart(2, '0');
       const mm = String(minute % 60).padStart(2, '0');
       const who = people[Math.floor(rand() * people.length)];
-      out.push(msg({ from: who, at: `${day}T${hh}:${mm}:00`, text: lines[Math.floor(rand() * lines.length)] }));
+      const extra: Record<string, unknown> = {};
+      const r = rand();
+      if (r < 0.1 && out.length) extra.reply_to_message_id = (out[out.length - 1] as { id: number }).id;
+      else if (r < 0.2) extra.reactions = [{ type: 'emoji', emoji: '😂', count: 1, recent: [{ from: MEI.name, from_id: MEI.id }] }];
+      const at = rand() < 0.04 ? `${day}T02:${mm}:00` : `${day}T${hh}:${mm}:00`;
+      out.push(msg({ from: who, at, text: lines[Math.floor(rand() * lines.length)], extra }));
     }
   }
   return out;

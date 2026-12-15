@@ -5,7 +5,7 @@
 // Anyone can craft a link, so decoding validates every field before use.
 
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
-import type { Slide } from './engine/stats';
+import type { Mode, Slide } from './engine/stats';
 
 const VERSION = 'v1';
 const PREFIX = `s=${VERSION}.`;
@@ -14,9 +14,14 @@ const MASCOTS = new Set(Object.keys(MASCOT_THEME) as Mascot[]);
 const MAX_SLIDES = 12;
 const MAX_TEXT = 300;
 
+const MODES: Mode[] = ['nice', 'roast', 'mix'];
+
 export interface SharedStory {
   year: number;
   slides: Slide[];
+  mode?: Mode; // missing in links made before modes existed
+  /** The other versions of the same story, for "watch the roast version". */
+  alts?: Partial<Record<Mode, Slide[]>>;
 }
 
 // Only what's needed to draw a slide.
@@ -50,7 +55,8 @@ function fromBase64Url(text: string): Uint8Array {
 
 /** The text after "#" for a story link. */
 export async function encodeStory(story: SharedStory): Promise<string> {
-  const json = JSON.stringify({ y: story.year, s: story.slides.map(pack) });
+  const alts = Object.fromEntries(Object.entries(story.alts ?? {}).map(([m, deck]) => [m, deck!.map(pack)]));
+  const json = JSON.stringify({ y: story.year, s: story.slides.map(pack), m: story.mode, a: alts });
   return PREFIX + toBase64Url(await deflate(json));
 }
 
@@ -99,10 +105,23 @@ export async function decodeStory(hash: string): Promise<SharedStory | null> {
   try {
     const data = JSON.parse(await inflate(fromBase64Url(h.slice(PREFIX.length))));
     if (!data || !isNum(data.y) || data.y < 2000 || data.y > 2100) return null;
-    if (!Array.isArray(data.s) || data.s.length === 0 || data.s.length > MAX_SLIDES) return null;
-    if (!data.s.every(validSlide)) return null;
-    const slides: Slide[] = data.s.map((p: Packed) => ({ ...p, group: p.fixed ? 'fixed' : 'shared', score: 1 }));
-    return { year: data.y, slides };
+    const deck = (d: unknown): Slide[] | null => {
+      if (!Array.isArray(d) || d.length === 0 || d.length > MAX_SLIDES || !d.every(validSlide)) return null;
+      return d.map((p: Packed) => ({ ...p, group: p.fixed ? 'fixed' : 'shared', score: 1 }));
+    };
+    const slides = deck(data.s);
+    if (!slides) return null;
+    if (data.m !== undefined && !MODES.includes(data.m)) return null;
+    const alts: SharedStory['alts'] = {};
+    if (data.a !== undefined) {
+      if (!data.a || typeof data.a !== 'object' || Array.isArray(data.a)) return null;
+      for (const [m, d] of Object.entries(data.a)) {
+        const alt = deck(d);
+        if (!MODES.includes(m as Mode) || !alt) return null;
+        alts[m as Mode] = alt;
+      }
+    }
+    return { year: data.y, slides, ...(data.m ? { mode: data.m as Mode } : {}), alts };
   } catch {
     return null;
   }

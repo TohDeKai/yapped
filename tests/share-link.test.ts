@@ -30,6 +30,34 @@ describe('story links (watch on your phone)', () => {
     expect(url.length).toBeLessThan(2300);
   });
 
+  it('carries the mode and the flipped decks, and still fits a QR code', async () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const s = {
+      year: 2026,
+      mode: 'nice' as const,
+      slides: pickSlides(chat, 'nice').slides,
+      alts: { roast: pickSlides(chat, 'roast').slides },
+    };
+    const url = await storyUrl('https://yapped.example/', s);
+    expect(url.length).toBeLessThan(2900);
+    const back = (await decodeStory(new URL(url).hash))!;
+    expect(back.mode).toBe('nice');
+    expect(back.alts!.roast!.map((x) => x.id)).toEqual(s.alts.roast.map((x) => x.id));
+    expect(back.alts!.mix).toBeUndefined();
+  });
+
+  it('reads old links that have no mode', async () => {
+    const back = (await decodeStory(await encodeStory(story())))!;
+    expect(back.mode).toBeUndefined();
+    expect(back.alts).toEqual({});
+  });
+
+  it('rejects a crafted flipped deck', async () => {
+    const s = story();
+    const bad = { ...s, mode: 'nice' as const, alts: { roast: s.slides.map((x) => ({ ...x, theme: 'evil' as never })) } };
+    expect(await decodeStory(await encodeStory(bad))).toBeNull();
+  });
+
   it('ignores links that are broken, tampered with or from another version', async () => {
     const good = await encodeStory(story());
     expect(await decodeStory('')).toBeNull();

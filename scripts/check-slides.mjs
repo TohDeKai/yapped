@@ -32,8 +32,17 @@ const ids = await page.evaluate(async ({ json, stress }) => {
   const { parseExport } = await import('/src/engine/parse.ts');
   const { pickSlides } = await import('/src/engine/stats.ts');
   const { WRAP_YEAR } = await import('/src/config.ts');
-  const { slides, pool } = pickSlides(parseExport(JSON.parse(json), WRAP_YEAR));
-  window.__slides = [...slides, ...pool.filter((s) => !slides.includes(s)), stress];
+  const chat = parseExport(JSON.parse(json), WRAP_YEAR);
+  const seen = new Set();
+  const all = [];
+  for (const mode of ['nice', 'roast', 'mix']) {
+    const { slides, pool } = pickSlides(chat, mode);
+    for (const s of [...slides, ...pool]) {
+      const key = `${s.id}|${s.title}`;
+      if (!seen.has(key)) { seen.add(key); all.push(s); }
+    }
+  }
+  window.__slides = [...all, stress];
   await document.fonts.ready;
   document.body.style.margin = '0';
   return window.__slides.map((s) => s.id);

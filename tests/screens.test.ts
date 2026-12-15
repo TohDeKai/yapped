@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { renderHandoff, renderLanding } from '../src/ui/screens';
+import { renderHandoff, renderLanding, renderModePicker } from '../src/ui/screens';
 
 describe('handoff screen (laptop → phone)', () => {
   const opts = () => ({
@@ -45,6 +45,12 @@ describe('landing', () => {
     expect(el.textContent).toMatch(/Machine-readable JSON/);
   });
 
+  it('asks for two years of chat, from 1 Jan 2025, in the steps and the animation', () => {
+    const el = renderLanding({ phone: false }, handlers());
+    expect(el.querySelector('.steps')!.textContent).toMatch(/1 Jan 2025/);
+    expect(el.querySelector('.fake-dialog')!.textContent).toMatch(/1 Jan 2025/);
+  });
+
   it('on a phone: explains that exporting needs a laptop and offers to send the link', () => {
     const h = handlers();
     const el = renderLanding({ phone: true }, h);
@@ -66,5 +72,25 @@ describe('landing', () => {
     const el = renderLanding({ phone: false, error: 'That file isn’t <i>JSON</i>' }, handlers());
     expect(el.querySelector('.error')!.textContent).toBe('That file isn’t <i>JSON</i>');
     expect(el.querySelector('.error i')).toBeNull();
+  });
+});
+
+describe('mode picker', () => {
+  it('offers Sayang, Roast and Mix, and reports the pick', () => {
+    const onPick = vi.fn();
+    const el = renderModePicker({ people: ['Kai', '<i>Sam</i>'], year: 2026, onPick });
+    expect(el.querySelector('h1')!.textContent).toMatch(/Kai and <i>Sam<\/i>/);
+    expect(el.querySelector('h1 i')).toBeNull();
+    const cards = [...el.querySelectorAll('button.mode-card')] as HTMLButtonElement[];
+    expect(cards.map((c) => c.dataset.mode)).toEqual(['nice', 'roast', 'mix']);
+    expect(cards[0].textContent).toMatch(/Sayang/);
+    expect(cards[1].textContent).toMatch(/Roast/);
+    cards[1].click();
+    expect(onPick).toHaveBeenCalledWith('roast');
+  });
+
+  it('says you can watch the other version at the end', () => {
+    const el = renderModePicker({ people: ['Kai', 'Sam'], year: 2026, onPick: vi.fn() });
+    expect(el.textContent).toMatch(/other version at the end/);
   });
 });

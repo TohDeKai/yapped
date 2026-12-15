@@ -10,10 +10,22 @@ Everything runs in the browser. The chat is never uploaded anywhere.
 
 ```sh
 npm install
-npm run dev          # local dev server
+npm run dev          # local dev server (http://localhost:5173)
+npm test             # unit tests (Vitest)
+npm run typecheck
 npm run build        # static site in dist/, host anywhere
 npm run stats -- path/to/result.json   # print the slides in the terminal
 ```
+
+## How it flows
+
+- **Laptop:** drop `result.json` → a QR code to watch on your phone (or "Watch here instead").
+  The stats travel inside the link's `#` fragment, which browsers never send to a server.
+- **Phone, from the QR:** the story opens straight away, ready to share to Instagram.
+- **Phone, from scratch:** "Exporting needs a laptop" with a Send me the link button.
+- **End screen:** thumbnails, unhide, save all, and "Watch on your phone" on laptops.
+
+Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links point at the live site.
 
 ## Layout
 
@@ -22,5 +34,9 @@ npm run stats -- path/to/result.json   # print the slides in the terminal
 - `src/engine/stats.ts`: every slide candidate, its copy and its score, plus `pickSlides()`
 - `src/ui/slide.ts`: renders one 1080×1920 slide
 - `src/ui/viewer.ts`: the story player (tap, swipe, hold to pause, hide, share)
+- `src/ui/story.ts`, `src/ui/end-screen.ts`: slide order/hiding and the end screen
+- `src/ui/screens.ts`: landing (with the export how-to animation), phone send-link, laptop→phone handoff
+- `src/share-link.ts`: packs a finished story into a link; `src/links.ts`: share/copy and offline QR
 - `src/ui/export.ts`: PNG export and the native share sheet
-- `scripts/screenshot.mjs`: dev check that screenshots every slide in headless Chrome
+- `scripts/screenshot.mjs`, `scripts/flows.mjs`: headless Chrome checks of the slides and the laptop→phone flow
+- `tests/`: Vitest suite, synthetic chats only (never commit a real export)

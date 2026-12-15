@@ -40,3 +40,11 @@ Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links po
 - `src/ui/export.ts`: PNG export and the native share sheet
 - `scripts/screenshot.mjs`, `scripts/flows.mjs`: headless Chrome checks of the slides and the laptop→phone flow
 - `tests/`: Vitest suite, synthetic chats only (never commit a real export)
+
+## Licence
+
+The code is MIT licensed (see [LICENSE](LICENSE)).
+
+The Yapped name, logo and mascot artwork (everything in `src/assets/mascots/`) are **not** covered
+by the MIT licence. They are © 2026 De Kai, all rights reserved. Forks should swap in their own
+art and name. The promo video's music is not part of this repository.

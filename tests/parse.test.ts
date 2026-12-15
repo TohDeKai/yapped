@@ -32,6 +32,20 @@ describe('parseExport', () => {
     expect(chat.msgs).toHaveLength(2);
   });
 
+  it('keeps last year separately, for year-over-year stories', () => {
+    const chat = parseExport(exportOf([...two(2024), ...two(2025), msg({ from: ME, at: '2025-07-01T10:00:00' }), ...two(2026)]), 2026);
+    expect(chat.msgs.every((m) => m.day.startsWith('2026'))).toBe(true);
+    expect(chat.prev).toHaveLength(3);
+    expect(chat.prev.every((m) => m.day.startsWith('2025'))).toBe(true);
+    expect(chat.firstDay).toBe('2024-03-01');
+  });
+
+  it('has an empty last year when the export starts this year', () => {
+    const chat = parseExport(exportOf(two(2026)), 2026);
+    expect(chat.prev).toEqual([]);
+    expect(chat.firstDay).toBe('2026-03-01');
+  });
+
   it('explains when the year has no messages', () => {
     expect(() => parseExport(exportOf(two(2025)), 2026)).toThrow(/No messages from 2026/);
   });

@@ -41,6 +41,8 @@ export interface Chat {
   people: [string, string];
   year: number;
   msgs: Msg[]; // only messages from `year`, oldest first
+  prev: Msg[]; // messages from the year before, oldest first (empty if the export starts later)
+  firstDay: string; // YYYY-MM-DD of the first message anywhere in the export
   calls: Call[];
 }
 
@@ -111,10 +113,19 @@ export function parseExport(json: unknown, year?: number): Chat {
   const targetYear = year ?? Math.max(...all.map((m) => localYear(m.date)));
 
   const msgs: Msg[] = [];
+  const prev: Msg[] = [];
   const calls: Call[] = [];
+  let firstDay = '';
   for (const m of all) {
-    if (localYear(m.date) !== targetYear) continue;
+    const y = localYear(m.date);
+    if (m.type === 'message' && whoOf(m.from_id) >= 0) {
+      const d = String(m.date).slice(0, 10);
+      if (!firstDay || d < firstDay) firstDay = d;
+    }
+    if (y !== targetYear && y !== targetYear - 1) continue;
+    const into = y === targetYear ? msgs : prev;
     if (m.type === 'service') {
+      if (y !== targetYear) continue;
       if (m.action === 'phone_call' || m.action === 'group_call') {
         const who = whoOf(m.actor_id);
         if (who >= 0) calls.push({ who, ts: tsOf(m), duration: Number(m.duration_seconds ?? 0) });
@@ -133,7 +144,7 @@ export function parseExport(json: unknown, year?: number): Chat {
     }
     const local = String(m.date);
     const day = local.slice(0, 10);
-    msgs.push({
+    into.push({
       id: m.id,
       who,
       ts: tsOf(m),
@@ -151,9 +162,11 @@ export function parseExport(json: unknown, year?: number): Chat {
       reactions,
     });
   }
-  msgs.sort((a, b) => a.ts.getTime() - b.ts.getTime());
+  const byTime = (a: Msg, b: Msg) => a.ts.getTime() - b.ts.getTime();
+  msgs.sort(byTime);
+  prev.sort(byTime);
   if (msgs.length === 0) throw new ExportError(`No messages from ${targetYear} in this chat.`);
-  return { people, year: targetYear, msgs, calls };
+  return { people, year: targetYear, msgs, prev, firstDay, calls };
 }
 
 // The export's "date" field is already in the exporter's local time.

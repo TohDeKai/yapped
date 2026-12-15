@@ -1,16 +1,21 @@
 // The story player: progress bars, tap left/right, swipe, hold to pause,
-// arrow keys, plus Share and Hide buttons for the current slide.
+// arrow keys, Share and Hide for the current slide, and the end screen.
 
 import type { Slide } from '../engine/stats';
+import { renderEndScreen } from './end-screen';
 import { downloadAll, shareSlide } from './export';
 import { H, W, el, renderSlide } from './slide';
+import { Story } from './story';
 
 const SLIDE_MS = 7000;
 
-export function startViewer(root: HTMLElement, all: Slide[], year: number, onRestart: () => void) {
-  const hidden = new Set<string>();
-  const visible = () => all.filter((s) => !hidden.has(s.id));
-  let index = 0;
+export interface ViewerOptions {
+  /** Extra buttons for the end screen, e.g. "Watch on your phone". */
+  endExtras?: (visible: Slide[]) => HTMLElement[];
+}
+
+export function startViewer(root: HTMLElement, all: Slide[], year: number, onRestart: () => void, opts: ViewerOptions = {}) {
+  const story = new Story(all);
   let elapsed = 0;
   let paused = false;
   let last = performance.now();
@@ -21,17 +26,18 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
   const inner = el('div', 'stage-inner');
   const stage = el('div', 'stage', inner);
   const toast = el('div', 'toast');
-  const shareBtn = el('button', 'btn primary', 'Share to Story');
-  const hideBtn = el('button', 'btn ghost', 'Hide slide');
-  const allBtn = el('button', 'btn ghost', 'Save all');
-  const againBtn = el('button', 'btn ghost', 'New chat');
-  const controls = el('div', 'controls', hideBtn, shareBtn, allBtn, againBtn);
-  const viewer = el('div', 'viewer', progress, stage, controls, toast);
+  toast.setAttribute('role', 'status');
+  const shareBtn = el('button', 'btn primary', 'Share to Story') as HTMLButtonElement;
+  const hideBtn = el('button', 'btn ghost', 'Hide slide') as HTMLButtonElement;
+  const controls = el('div', 'controls', hideBtn, shareBtn);
+  const player = el('div', 'player', progress, stage, controls);
+  const end = el('div', 'end-host');
+  const viewer = el('div', 'viewer', player, end, toast);
   root.replaceChildren(viewer);
 
   function fit() {
-    const avail = viewer.clientHeight - progress.offsetHeight - controls.offsetHeight - 24;
-    const scale = Math.min((viewer.clientWidth - 16) / W, avail / H);
+    const avail = player.clientHeight - progress.offsetHeight - controls.offsetHeight - 24;
+    const scale = Math.max(0.1, Math.min((player.clientWidth - 16) / W, avail / H));
     inner.style.transform = `scale(${scale})`;
     stage.style.width = `${W * scale}px`;
     stage.style.height = `${H * scale}px`;
@@ -43,24 +49,68 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
     setTimeout(() => toast.classList.remove('show'), 2200);
   }
 
-  function show(i: number) {
-    const list = visible();
-    index = Math.max(0, Math.min(i, list.length - 1));
-    elapsed = 0;
-    inner.replaceChildren(renderSlide(list[index], index, year));
-    progress.replaceChildren(
-      ...list.map((_, j) => el('div', 'seg' + (j < index ? ' done' : ''), el('div', 'seg-fill'))),
+  async function share(slide: Slide, index: number) {
+    paused = true;
+    try {
+      const how = await shareSlide(slide, index, year);
+      if (how === 'downloaded') say('Saved! Post it to your Story 📲');
+    } catch (err) {
+      say(`Couldn't save the image: ${(err as Error).message}`);
+    } finally {
+      paused = false;
+    }
+  }
+
+  function showEnd() {
+    player.hidden = true;
+    end.hidden = false;
+    end.replaceChildren(
+      renderEndScreen(
+        { visible: story.visible, hidden: story.hidden, year, canHide: (id) => story.canHide(id) },
+        {
+          onShare: share,
+          onHide: (id) => { story.hide(id); story.goTo(story.visible.length); render(); },
+          onUnhide: (id) => { story.unhide(id); story.goTo(story.visible.length); render(); },
+          onSaveAll: async () => {
+            say('Saving all slides…');
+            try {
+              await downloadAll(story.visible, year);
+              say('All slides saved 🎉');
+            } catch (err) {
+              say(`Couldn't save: ${(err as Error).message}`);
+            }
+          },
+          onReplay: () => { story.restart(); render(); },
+          onNewChat: () => { cancelAnimationFrame(raf); ac.abort(); onRestart(); },
+          extra: opts.endExtras?.(story.visible),
+        },
+      ),
     );
-    // The first and last slides frame the story, so they can't be hidden.
-    hideBtn.toggleAttribute('disabled', list[index].fixed && (list[index].id === 'intro' || list[index].id === 'finale'));
+  }
+
+  function render() {
+    elapsed = 0;
+    const slide = story.current;
+    if (!slide) return showEnd();
+    player.hidden = false;
+    end.hidden = true;
+    inner.replaceChildren(renderSlide(slide, story.index, year));
+    progress.replaceChildren(
+      ...story.visible.map((_, j) => el('div', 'seg' + (j < story.index ? ' done' : ''), el('div', 'seg-fill'))),
+    );
+    hideBtn.disabled = !story.canHide(slide.id);
+    fit();
   }
 
   function tick(now: number) {
-    if (!paused) elapsed += now - last;
+    if (!paused && !story.atEnd) elapsed += now - last;
     last = now;
-    const fill = progress.children[index]?.firstElementChild as HTMLElement | undefined;
+    const fill = progress.children[story.index]?.firstElementChild as HTMLElement | undefined;
     if (fill) fill.style.transform = `scaleX(${Math.min(1, elapsed / SLIDE_MS)})`;
-    if (elapsed >= SLIDE_MS && index < visible().length - 1) show(index + 1);
+    if (elapsed >= SLIDE_MS && !story.atEnd) {
+      story.next();
+      render();
+    }
     raf = requestAnimationFrame(tick);
   }
 
@@ -75,58 +125,42 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
   stage.addEventListener('pointerup', (e) => {
     paused = false;
     const dx = e.clientX - downX;
-    if (Math.abs(dx) > 40) return show(index + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 40) {
+      dx < 0 ? story.next() : story.prev();
+      return render();
+    }
     if (performance.now() - downAt > 350) return; // that was a hold
     const r = stage.getBoundingClientRect();
-    show(index + (e.clientX - r.left < r.width / 3 ? -1 : 1));
+    e.clientX - r.left < r.width / 3 ? story.prev() : story.next();
+    render();
   });
   stage.addEventListener('pointercancel', () => (paused = false));
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') show(index + 1);
-      if (e.key === 'ArrowLeft') show(index - 1);
+      if (story.atEnd && e.key !== 'ArrowLeft') return;
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); story.next(); render(); }
+      if (e.key === 'ArrowLeft') { story.prev(); render(); }
     },
     { signal: ac.signal },
   );
 
   shareBtn.addEventListener('click', async () => {
-    paused = true;
-    shareBtn.setAttribute('disabled', '');
-    try {
-      const how = await shareSlide(visible()[index], index, year);
-      if (how === 'downloaded') say('Saved! Post it to your Story 📲');
-    } catch (err) {
-      say(`Couldn't save the image: ${(err as Error).message}`);
-    } finally {
-      shareBtn.removeAttribute('disabled');
-      paused = false;
-    }
+    const slide = story.current;
+    if (!slide) return;
+    shareBtn.disabled = true;
+    await share(slide, story.index);
+    shareBtn.disabled = false;
   });
   hideBtn.addEventListener('click', () => {
-    hidden.add(visible()[index].id);
-    say('Slide hidden. It won’t be shared.');
-    show(index);
-  });
-  allBtn.addEventListener('click', async () => {
-    paused = true;
-    say('Saving all slides…');
-    try {
-      await downloadAll(visible(), year);
-      say('All slides saved 🎉');
-    } catch (err) {
-      say(`Couldn't save: ${(err as Error).message}`);
-    }
-    paused = false;
-  });
-  againBtn.addEventListener('click', () => {
-    cancelAnimationFrame(raf);
-    ac.abort();
-    onRestart();
+    const slide = story.current;
+    if (!slide) return;
+    story.hide(slide.id);
+    say('Slide hidden. You can bring it back at the end.');
+    render();
   });
 
   window.addEventListener('resize', fit, { signal: ac.signal });
-  show(0);
-  fit();
+  render();
   raf = requestAnimationFrame(tick);
 }

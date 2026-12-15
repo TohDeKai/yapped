@@ -21,5 +21,10 @@ for (let i = 0; i < n; i++) {
   await d.saveAs(`${out}/${String(i + 1).padStart(2, '0')}-export.png`);
   await page.keyboard.press('ArrowRight');
 }
+await page.waitForSelector('.end-screen');
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/99-end.png`, fullPage: true });
+const thumbs = await page.locator('.thumb').count();
+console.log(`end screen with ${thumbs} thumbnails`);
 console.log(`${n} slides`, errors.length ? `errors: ${errors.join(' | ')}` : 'no console errors');
 await browser.close();

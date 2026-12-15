@@ -1,0 +1,275 @@
+// Full-page screens around the story: the landing page (laptop and phone
+// versions) and the laptop → phone hand-off. All copy goes in as text.
+
+import { el, mascotEl } from './slide';
+
+const LOCK_ICON =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7CFFB2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const UPLOAD_ICON =
+  '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#7CFFB2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+const CURSOR =
+  '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 2l16 10-7 1.5L9.5 21z" fill="#F6F4EE" stroke="#0B0B0F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+
+/** Static, trusted markup (icons only). Never pass user data here. */
+function icon(svg: string, cls = 'icon'): HTMLElement {
+  const s = el('span', cls);
+  s.innerHTML = svg;
+  return s;
+}
+
+function button(label: string, cls: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', `btn ${cls}`, label) as HTMLButtonElement;
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function header(): HTMLElement {
+  return el(
+    'header',
+    'site-header',
+    el('span', 'brand-mark', 'yapped', el('span', 'dot', '.')),
+    el('span', 'pill', '#Yapped2026'),
+  );
+}
+
+function privacyLine(text: string): HTMLElement {
+  return el('p', 'privacy', icon(LOCK_ICON), text);
+}
+
+// ---------- export how-to animation (12 s loop, CSS only) ----------
+
+function chatWindow(): HTMLElement {
+  const chats = ['Mum', 'Mei', 'Work group', 'Saved Messages'].map((n) =>
+    el('div', `fake-chat${n === 'Mei' ? ' on' : ''}`, el('span', 'fake-avatar'), n),
+  );
+  return el(
+    'div',
+    'fake-app',
+    el('div', 'fake-list', ...chats),
+    el(
+      'div',
+      'fake-main',
+      el('div', 'fake-top', el('span', '', 'Mei'), el('span', 'fake-dots', '⋮')),
+      el('div', 'fake-msgs', el('div', 'fake-in', 'HAHAHAHA no way'), el('div', 'fake-out', 'ok see u at 7 leh')),
+    ),
+  );
+}
+
+function caption(n: number, before: string, hi: string, after = ''): HTMLElement {
+  return el('div', 'anim-cap', el('span', 'anim-num', String(n)), el('span', '', before, el('span', 'hi', hi), after));
+}
+
+function exportAnimation(): HTMLElement {
+  const s1 = el('div', 'sc s1', chatWindow(), icon(CURSOR, 'cur c1'), caption(1, 'Open your chat in ', 'Telegram Desktop'));
+  const s2 = el(
+    'div',
+    'sc s2',
+    chatWindow(),
+    el('div', 'fake-menu', el('div', '', 'Mute notifications'), el('div', '', 'Search'), el('div', 'on', 'Export chat history')),
+    icon(CURSOR, 'cur c2'),
+    caption(2, 'Click ⋮, then ', 'Export chat history'),
+  );
+  const s3 = el(
+    'div',
+    'sc s3',
+    chatWindow(),
+    el('div', 'fake-dim'),
+    el(
+      'div',
+      'fake-dialog',
+      el('div', 'fake-dialog-title', 'Chat export settings'),
+      ...['Photos', 'Videos', 'Voice messages'].map((t) => el('div', 'fake-check', el('span', 'box'), t)),
+      el('div', 'fake-label', 'FORMAT'),
+      el('div', 'fake-radio', el('span', 'dot-off'), 'HTML'),
+      el('div', 'fake-radio on', el('span', 'dot-on'), 'Machine-readable JSON'),
+      el('div', 'fake-export', 'Export'),
+    ),
+    icon(CURSOR, 'cur c3'),
+    caption(3, 'Untick media, pick ', 'Machine-readable JSON'),
+  );
+  const s4 = el(
+    'div',
+    'sc s4',
+    el(
+      'div',
+      'fake-folder',
+      el('div', 'fake-path', 'Downloads › ChatExport_2026-12-14'),
+      el('div', '', 'files'),
+      el('div', '', 'stickers'),
+      el('div', 'ghost-file', 'result.json'),
+    ),
+    el('div', 'fake-drop', mascotEl('yappy', 'fake-drop-mascot'), el('div', 'brand-mark small', 'yapped', el('span', 'dot', '.')), el('div', '', 'Drop result.json here')),
+    el('div', 'drag', 'result.json', icon(CURSOR)),
+    caption(4, 'Drag ', 'result.json', ' into Yapped'),
+  );
+  const stage = el('div', 'anim-stage', s1, s2, s3, s4);
+  stage.setAttribute('role', 'img');
+  stage.setAttribute(
+    'aria-label',
+    'Animation: open your chat in Telegram Desktop, choose Export chat history from the three-dot menu, untick media and pick Machine-readable JSON, then drag result.json into Yapped',
+  );
+  return el('div', 'export-anim', stage);
+}
+
+// ---------- landing ----------
+
+export interface LandingState {
+  phone: boolean;
+  error?: string;
+}
+
+export interface LandingHandlers {
+  onFile: (file: File) => void;
+  onSendLink: () => void;
+  onCopyLink: () => void;
+}
+
+function dropZone(onFile: (f: File) => void): HTMLElement {
+  const input = el('input') as HTMLInputElement;
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.className = 'visually-hidden';
+  const zone = el(
+    'label',
+    'drop',
+    input,
+    icon(UPLOAD_ICON),
+    el('strong', '', 'Drag result.json here'),
+    el('span', 'muted', 'or ', el('span', 'link', 'choose the file')),
+  );
+  input.addEventListener('change', () => input.files?.[0] && onFile(input.files[0]));
+  zone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    zone.classList.add('over');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('over');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) onFile(f);
+  });
+  return zone;
+}
+
+const STEPS: [string, string, string][] = [
+  ['Open your chat in ', 'Telegram Desktop', '.'],
+  ['Click ⋮ at the top right, then ', 'Export chat history', '.'],
+  ['Untick photos and videos. Set format to ', 'Machine-readable JSON', '.'],
+  ['Open the export folder and drag ', 'result.json', ' in below.'],
+];
+
+export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElement {
+  const error = el('p', 'error', state.error ?? '');
+  error.setAttribute('role', 'alert');
+  const drop = dropZone(h.onFile);
+
+  const hero = el(
+    'section',
+    'hero',
+    mascotEl('yappy', 'hero-mascot'),
+    el('h1', 'hero-title', 'Your chat, wrapped. Your yap, ', el('span', 'pink', 'exposed.')),
+    el(
+      'p',
+      'hero-sub',
+      'See who yaps more, who replies slower and who laughs the loudest in your Telegram chat this year. Ten slides, ready for your Story.',
+    ),
+    el('div', 'mascot-row', ...(['durian', 'owl', 'tick', 'gremlin', 'sloth'] as const).map((m) => mascotEl(m, 'mini-mascot'))),
+    privacyLine(state.phone ? 'Runs in your browser. Your chat never leaves this phone.' : 'Runs in your browser. Your chat never leaves this computer.'),
+  );
+
+  let panel: HTMLElement;
+  if (state.phone) {
+    drop.hidden = true;
+    const reveal = button('I already have result.json on this phone', 'link-btn', () => {
+      drop.hidden = false;
+      reveal.hidden = true;
+    });
+    panel = el(
+      'section',
+      'panel',
+      mascotEl('sloth', 'panel-mascot'),
+      el('h2', 'panel-title', 'Exporting needs a laptop'),
+      el('p', 'panel-sub', 'Telegram’s phone app can’t export chats. Send this link to yourself and open it on Telegram Desktop later.'),
+      el('p', 'tip', 'Tip: share it to ', el('b', '', 'Saved Messages'), ' in Telegram. It’ll be waiting when you open Desktop.'),
+      button('Send me the link', 'primary big', h.onSendLink),
+      button('Copy link', 'ghost big', h.onCopyLink),
+      reveal,
+      drop,
+      error,
+    );
+  } else {
+    panel = el(
+      'section',
+      'panel',
+      el('div', 'panel-head', el('h2', 'panel-title', 'Make yours in 2 minutes'), el('span', 'muted', 'Telegram Desktop')),
+      exportAnimation(),
+      el(
+        'ol',
+        'steps',
+        ...STEPS.map(([a, b, c], i) => el('li', '', el('span', 'step-num', String(i + 1)), el('span', '', a, el('b', '', b), c))),
+      ),
+      drop,
+      error,
+    );
+  }
+
+  return el('div', `landing${state.phone ? ' is-phone' : ''}`, header(), el('main', 'landing-main', hero, panel));
+}
+
+// ---------- laptop → phone hand-off ----------
+
+export interface HandoffOptions {
+  people: [string, string];
+  year: number;
+  count: number;
+  url: string;
+  /** SVG markup from our own QR generator (contains no user text). */
+  qr: string;
+  onCopy: () => void;
+  onWatchHere: () => void;
+}
+
+export function renderHandoff(o: HandoffOptions): HTMLElement {
+  const qr = el('div', 'qr');
+  qr.innerHTML = o.qr; // generated locally by the qrcode library: paths only
+  qr.setAttribute('role', 'img');
+  qr.setAttribute('aria-label', 'QR code that opens your Yapped story on your phone');
+
+  return el(
+    'div',
+    'handoff',
+    header(),
+    el(
+      'main',
+      'handoff-main',
+      el(
+        'section',
+        'handoff-copy',
+        el('div', 'eyebrow', `READY · ${o.count} SLIDES`),
+        el('h1', 'handoff-title', `${o.people[0]} and ${o.people[1]}'s ${o.year} is ready. Watch it on your phone.`),
+        el('p', 'hero-sub', 'Point your phone camera at the code. Your story opens right there, ready to post to Instagram.'),
+        el(
+          'div',
+          'note',
+          icon(LOCK_ICON),
+          el(
+            'p',
+            '',
+            'Your stats live inside the link itself. Nothing is uploaded or stored. ',
+            el('b', '', 'Keep the link to yourself'),
+            ': anyone who has it can see your story. Share the slides instead.',
+          ),
+        ),
+        el('div', 'row', button('Copy link', 'ghost big', o.onCopy), button('Watch here instead', 'link-btn', o.onWatchHere)),
+      ),
+      el(
+        'section',
+        'handoff-qr',
+        qr,
+        el('p', 'muted center', 'No camera? Copy the link and send it to ', el('b', '', 'Saved Messages'), ' in Telegram.'),
+      ),
+    ),
+  );
+}

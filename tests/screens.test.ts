@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest';
+import { renderHandoff, renderLanding } from '../src/ui/screens';
+
+describe('handoff screen (laptop → phone)', () => {
+  const opts = () => ({
+    people: ['Kai', '<b>Mei</b>'] as [string, string],
+    year: 2026,
+    count: 10,
+    url: 'https://yapped.example/#s=v1.abc',
+    qr: '<svg viewBox="0 0 10 10"><path d="M0 0h1v1H0z"/></svg>',
+    onCopy: vi.fn(),
+    onWatchHere: vi.fn(),
+  });
+
+  it('names both people as text and shows the QR code', () => {
+    const el = renderHandoff(opts());
+    expect(el.querySelector('h1')!.textContent).toBe("Kai and <b>Mei</b>'s 2026 is ready. Watch it on your phone.");
+    expect(el.querySelector('h1 b')).toBeNull();
+    expect(el.querySelector('.qr svg')).not.toBeNull();
+  });
+
+  it('warns that anyone with the link can see the story', () => {
+    expect(renderHandoff(opts()).textContent).toMatch(/Keep the link to yourself/);
+  });
+
+  it('copies the link or plays the story here', () => {
+    const o = opts();
+    const el = renderHandoff(o);
+    const btn = (label: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
+    btn('Copy link').click();
+    btn('Watch here instead').click();
+    expect(o.onCopy).toHaveBeenCalled();
+    expect(o.onWatchHere).toHaveBeenCalled();
+  });
+});
+
+describe('landing', () => {
+  const handlers = () => ({ onFile: vi.fn(), onSendLink: vi.fn(), onCopyLink: vi.fn() });
+
+  it('on a laptop: shows the export steps, the animation and a drop zone', () => {
+    const el = renderLanding({ phone: false }, handlers());
+    expect(el.querySelector('.export-anim')).not.toBeNull();
+    expect(el.querySelector('input[type=file]')).not.toBeNull();
+    expect(el.textContent).toMatch(/Machine-readable JSON/);
+  });
+
+  it('on a phone: explains that exporting needs a laptop and offers to send the link', () => {
+    const h = handlers();
+    const el = renderLanding({ phone: true }, h);
+    expect(el.textContent).toMatch(/Exporting needs a laptop/);
+    const send = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Send me the link')) as HTMLButtonElement;
+    send.click();
+    expect(h.onSendLink).toHaveBeenCalled();
+  });
+
+  it('on a phone: still lets people pick a result.json they already have', () => {
+    const el = renderLanding({ phone: true }, handlers());
+    const reveal = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('already have result.json')) as HTMLButtonElement;
+    expect(el.querySelector('.drop')!.hasAttribute('hidden')).toBe(true);
+    reveal.click();
+    expect(el.querySelector('.drop')!.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('can show an error, as text', () => {
+    const el = renderLanding({ phone: false, error: 'That file isn’t <i>JSON</i>' }, handlers());
+    expect(el.querySelector('.error')!.textContent).toBe('That file isn’t <i>JSON</i>');
+    expect(el.querySelector('.error i')).toBeNull();
+  });
+});

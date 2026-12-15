@@ -29,14 +29,15 @@ const STRESS = {
 
 const ids = await page.evaluate(async ({ json, stress }) => {
   await import('/src/style.css');
-  const { parseExport } = await import('/src/engine/parse.ts');
+  const { isGroup, parseAnyExport } = await import('/src/engine/parse.ts');
   const { pickSlides } = await import('/src/engine/stats.ts');
+  const { pickGroupSlides } = await import('/src/engine/group.ts');
   const { WRAP_YEAR } = await import('/src/config.ts');
-  const chat = parseExport(JSON.parse(json), WRAP_YEAR);
+  const chat = parseAnyExport(JSON.parse(json), WRAP_YEAR);
   const seen = new Set();
   const all = [];
   for (const mode of ['nice', 'roast', 'mix']) {
-    const { slides, pool } = pickSlides(chat, mode);
+    const { slides, pool } = isGroup(chat) ? pickGroupSlides(chat, mode, 0) : pickSlides(chat, mode);
     for (const s of [...slides, ...pool]) {
       const key = `${s.id}|${s.title}`;
       if (!seen.has(key)) { seen.add(key); all.push(s); }

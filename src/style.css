@@ -1263,3 +1263,35 @@ body.busy .drop {
 .btn.flip { color: var(--midnight); }
 .btn.flip-roast { background: var(--chilli); }
 .btn.flip-nice { background: var(--bubblegum); }
+
+/* ---------- member picker (groups) ---------- */
+
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 760px;
+  margin: 8px 0 6px;
+}
+
+.btn.member {
+  background: #ffffff14;
+  color: var(--cloud);
+  border: 1px solid #ffffff2a;
+  padding: 12px 18px;
+  font-size: 16px;
+}
+
+.btn.member:hover,
+.btn.member:focus-visible {
+  background: var(--mint);
+  color: var(--midnight);
+  outline: none;
+}
+
+/* Leaderboards with 4+ rows (small groups) */
+.many-bars .bars { gap: 14px; }
+.many-bars .bar-label { font-size: 42px; margin-bottom: 8px; }
+.many-bars .bar-track { height: 40px; border-radius: 20px; }
+.many-bars .mascot svg { width: 220px; height: 220px; }

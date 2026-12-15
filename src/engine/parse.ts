@@ -107,14 +107,28 @@ export function parseExport(json: unknown, year?: number): Chat {
   const people: [string, string] = [top[0][1].name, top[1][1].name];
   const whoOf = (id: string | undefined) => (id ? ids.indexOf(id) : -1);
 
-  const all = root.messages as Raw[];
-  const tsOf = (m: Raw) =>
-    m.date_unixtime ? new Date(Number(m.date_unixtime) * 1000) : new Date(m.date);
-  const targetYear = year ?? Math.max(...all.map((m) => localYear(m.date)));
+  const read = readMessages(root.messages as Raw[], whoOf, year);
+  return { people, year: read.year, msgs: read.msgs, prev: read.prev, firstDay: read.firstDay, calls: read.calls };
+}
 
+const tsOf = (m: Raw) => (m.date_unixtime ? new Date(Number(m.date_unixtime) * 1000) : new Date(m.date));
+
+interface Read {
+  year: number;
+  msgs: Msg[];
+  prev: Msg[];
+  firstDay: string;
+  calls: Call[];
+  services: Raw[]; // this year's service events, for groups
+}
+
+/** Messages from `year` and the year before, for the people `whoOf` knows. */
+function readMessages(all: Raw[], whoOf: (id: string | undefined) => number, year?: number): Read {
+  const targetYear = year ?? Math.max(...all.map((m) => localYear(m.date)));
   const msgs: Msg[] = [];
   const prev: Msg[] = [];
   const calls: Call[] = [];
+  const services: Raw[] = [];
   let firstDay = '';
   for (const m of all) {
     const y = localYear(m.date);
@@ -126,6 +140,7 @@ export function parseExport(json: unknown, year?: number): Chat {
     const into = y === targetYear ? msgs : prev;
     if (m.type === 'service') {
       if (y !== targetYear) continue;
+      services.push(m);
       if (m.action === 'phone_call' || m.action === 'group_call') {
         const who = whoOf(m.actor_id);
         if (who >= 0) calls.push({ who, ts: tsOf(m), duration: Number(m.duration_seconds ?? 0) });
@@ -166,7 +181,93 @@ export function parseExport(json: unknown, year?: number): Chat {
   msgs.sort(byTime);
   prev.sort(byTime);
   if (msgs.length === 0) throw new ExportError(`No messages from ${targetYear} in this chat.`);
-  return { people, year: targetYear, msgs, prev, firstDay, calls };
+  return { year: targetYear, msgs, prev, firstDay, calls, services };
+}
+
+// ---------- group chats ----------
+
+const GROUP_TYPES = new Set(['private_group', 'private_supergroup', 'public_supergroup']);
+
+export interface GroupChat {
+  kind: 'group';
+  title: string;
+  members: string[]; // everyone who sent a message, most active first; Msg.who indexes this
+  year: number;
+  msgs: Msg[];
+  prev: Msg[];
+  firstDay: string;
+  calls: Call[]; // voice chats
+  joins: number;
+  leaves: number;
+  titleChanges: number;
+  pins: number[]; // pinned messages per member
+}
+
+export const isGroup = (c: Chat | GroupChat): c is GroupChat => 'kind' in c && c.kind === 'group';
+
+/** Reads a 1-on-1 chat or a group, whichever the export is. */
+export function parseAnyExport(json: unknown, year?: number): Chat | GroupChat {
+  const t = (json as Raw)?.type;
+  if (t && GROUP_TYPES.has(t)) return parseGroupExport(json, year);
+  if (t && /channel/.test(t)) throw new ExportError('Channels can’t be yapped. Export a 1-on-1 chat or a group instead.');
+  return parseExport(json, year);
+}
+
+export function parseGroupExport(json: unknown, year?: number): GroupChat {
+  const root = json as Raw;
+  if (!root || !Array.isArray(root.messages)) {
+    throw new ExportError("This doesn't look like a Telegram JSON export (no messages found).");
+  }
+  const counts = new Map<string, { name: string; n: number }>();
+  for (const m of root.messages as Raw[]) {
+    if (m.type !== 'message' || !m.from_id) continue;
+    const e = counts.get(m.from_id) ?? { name: m.from ?? 'Deleted account', n: 0 };
+    e.n++;
+    counts.set(m.from_id, e);
+  }
+  const ranked = [...counts.entries()].sort((a, b) => b[1].n - a[1].n);
+  if (ranked.length < 2) throw new ExportError('This group needs messages from at least two people.');
+  const ids = new Map(ranked.map(([id], i) => [id, i]));
+  const whoOf = (id: string | undefined) => (id ? ids.get(id) ?? -1 : -1);
+  const read = readMessages(root.messages as Raw[], whoOf, year);
+
+  // Re-rank by this year's messages, so the leaderboards and indexes agree.
+  const n = ranked.map(() => 0);
+  for (const m of read.msgs) n[m.who]++;
+  const order = ranked.map((_, i) => i).sort((a, b) => n[b] - n[a]).filter((i) => n[i] > 0);
+  if (order.length < 2) throw new ExportError('This group needs messages from at least two people this year.');
+  const remap = new Map(order.map((old, i) => [old, i]));
+  const move = (ms: Msg[]) =>
+    ms
+      .filter((m) => remap.has(m.who))
+      .map((m) => ({ ...m, who: remap.get(m.who)!, reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })) }));
+
+  let joins = 0, leaves = 0, titleChanges = 0;
+  const pins = order.map(() => 0);
+  for (const s of read.services) {
+    if (s.action === 'invite_members') joins += Array.isArray(s.members) ? s.members.length : 1;
+    else if (s.action === 'join_group_by_link' || s.action === 'join_group_by_request') joins++;
+    else if (s.action === 'remove_members') leaves += Array.isArray(s.members) ? s.members.length : 1;
+    else if (s.action === 'edit_group_title') titleChanges++;
+    else if (s.action === 'pin_message') {
+      const w = remap.get(whoOf(s.actor_id));
+      if (w !== undefined) pins[w]++;
+    }
+  }
+  return {
+    kind: 'group',
+    title: String(root.name ?? 'Your group'),
+    members: order.map((i) => ranked[i][1].name),
+    year: read.year,
+    msgs: move(read.msgs),
+    prev: move(read.prev),
+    firstDay: read.firstDay,
+    calls: read.calls.filter((c) => remap.has(c.who)).map((c) => ({ ...c, who: remap.get(c.who)! })),
+    joins,
+    leaves,
+    titleChanges,
+    pins,
+  };
 }
 
 // The export's "date" field is already in the exporter's local time.

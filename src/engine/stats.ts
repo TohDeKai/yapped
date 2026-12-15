@@ -60,8 +60,8 @@ export interface SlideList {
 
 // ---------- shared numbers, computed once ----------
 
-const HOUR = 3600;
-const NEW_CONVO_GAP = 6 * HOUR; // silence that counts as a fresh conversation
+export const HOUR = 3600;
+export const NEW_CONVO_GAP = 6 * HOUR; // silence that counts as a fresh conversation
 const REPLY_WINDOW = 12 * HOUR; // longer than this isn't a "reply", it's a new convo
 
 export interface Ctx {
@@ -87,10 +87,10 @@ export interface Ctx {
   hours: number[];
 }
 
-const secs = (m: Msg) => m.ts.getTime() / 1000;
-const bump = <K>(m: Map<K, number>, k: K, by = 1) => m.set(k, (m.get(k) ?? 0) + by);
-const topOf = <K>(m: Map<K, number>, n = 1) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+export const secs = (m: Msg) => m.ts.getTime() / 1000;
+export const bump = <K>(m: Map<K, number>, k: K, by = 1) => m.set(k, (m.get(k) ?? 0) + by);
+export const topOf = <K>(m: Map<K, number>, n = 1) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 export function median(xs: number[]): number {
   if (!xs.length) return NaN;
@@ -160,7 +160,7 @@ function replyTimesOf(msgs: Msg[]): [number[], number[]] {
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 /** "once", "2 times", "1,200 times". */
 export const times = (n: number) => (Math.round(n) === 1 ? 'once' : `${fmt(n)} times`);
-const pct = (a: number, total: number) => Math.round((100 * a) / Math.max(total, 1));
+export const pct = (a: number, total: number) => Math.round((100 * a) / Math.max(total, 1));
 
 export function fmtDuration(s: number): string {
   if (s < 60) return `${Math.round(s)} sec`;
@@ -173,15 +173,15 @@ export function fmtDuration(s: number): string {
   return `${Math.round(s / (24 * HOUR))} days`;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const fmtDay = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 const fmtHour = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 
 /** 0 when equal, 1 when completely one-sided. */
-const imbalance = (a: number, b: number) => Math.abs(a - b) / Math.max(a + b, 1);
+export const imbalance = (a: number, b: number) => Math.abs(a - b) / Math.max(a + b, 1);
 /** Grows quickly towards 1; `k` is the value that gives about 0.63. */
-const sat = (x: number, k: number) => 1 - Math.exp(-x / k);
+export const sat = (x: number, k: number) => 1 - Math.exp(-x / k);
 const leader = (v: [number, number]) => (v[0] >= v[1] ? 0 : 1);
 
 function duel(ctx: Ctx, v: [number, number], display = (n: number) => fmt(n)): Bar[] {
@@ -244,7 +244,7 @@ function yapper(ctx: Ctx): Draft {
   };
 }
 
-function clock(ctx: Ctx): Draft {
+export function clock(ctx: Pick<Ctx, 'hours'>, kicker = 'When you two text'): Draft {
   const peak = ctx.hours.indexOf(Math.max(...ctx.hours));
   const [label, quip] =
     peak < 5
@@ -261,7 +261,7 @@ function clock(ctx: Ctx): Draft {
     group: 'fixed',
     fixed: true,
     score: 1,
-    kicker: 'When you two text',
+    kicker,
     title: `You're ${label}`,
     body: `Your busiest hour was ${fmtHour(peak)}. ${quip}`,
     chart: { kind: 'hours', values: ctx.hours, highlight: peak },
@@ -387,13 +387,13 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
 
 // ---------- the variable pool ----------
 
-const LOVE = /\b(?:i\s*)?(?:love|luv|lub)\s*(?:you|u|ya|yu)\b|\bily+\b|\bmiss(?:ing)?\s*(?:you|u|ya)\b|<3|❤|🥰|😘|💕|💖/i;
+export const LOVE = /\b(?:i\s*)?(?:love|luv|lub)\s*(?:you|u|ya|yu)\b|\bily+\b|\bmiss(?:ing)?\s*(?:you|u|ya)\b|<3|❤|🥰|😘|💕|💖/i;
 const SORRY = /\b(?:sorry|sry|soz|sorryy+|paiseh|my bad|apologi[sz]e)\b/i;
-const GOODNIGHT = /\b(?:gn|gnight|good\s*night|nite|night\s*night|sleep well|sweet dreams|nightz?)\b|😴|💤/i;
-const LOGISTICS = /\b(?:where|wru|when|reach(?:ing|ed)?|reach|meet|otw|omw|booked?|bus|mrt|grab|queue|time|now|alr|leaving|coming|cmg|arrive[d]?)\b/i;
+export const GOODNIGHT = /\b(?:gn|gnight|good\s*night|nite|night\s*night|sleep well|sweet dreams|nightz?)\b|😴|💤/i;
+export const LOGISTICS = /\b(?:where|wru|when|reach(?:ing|ed)?|reach|meet|otw|omw|booked?|bus|mrt|grab|queue|time|now|alr|leaving|coming|cmg|arrive[d]?)\b/i;
 
 /** A slide before its mascot and colour are assigned. */
-type Draft = Omit<Slide, 'theme' | 'mascot' | 'tone'> & { mascot?: Mascot };
+export type Draft = Omit<Slide, 'theme' | 'mascot' | 'tone'> & { mascot?: Mascot };
 type Candidate = (ctx: Ctx) => Draft | null;
 
 const firstTexter: Candidate = (ctx) => {
@@ -1219,7 +1219,7 @@ export interface Wrapped {
 }
 
 /** How many variable slides of each tone a deck takes. */
-const QUOTA: Record<Mode, { nice: number; roast: number }> = {
+export const QUOTA: Record<Mode, { nice: number; roast: number }> = {
   nice: { nice: 5, roast: 0 },
   roast: { nice: 0, roast: 5 },
   mix: { nice: 2, roast: 3 },
@@ -1237,31 +1237,7 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = 5): Wrapp
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
 
-  // "both" stories count towards whichever side still has room.
-  const quota = { ...QUOTA[mode] };
-  const side = (s: Slide): 'nice' | 'roast' | null => {
-    const t = s.tone!;
-    if (t !== 'both') return quota[t] > 0 ? t : null;
-    return quota.roast >= quota.nice ? (quota.roast > 0 ? 'roast' : null) : 'nice';
-  };
-  const picked: Slide[] = [];
-  const perGroup = new Map<string, number>();
-  const take = (s: Slide, k: 'nice' | 'roast' | null) => {
-    picked.push(s);
-    bump(perGroup, s.group);
-    if (k) quota[k]--;
-  };
-  const yoySlide = pool.find((s) => s.id === 'yoy');
-  if (yoySlide) take(yoySlide, side(yoySlide));
-  for (const s of pool) {
-    if (picked.length >= variable) break;
-    if (picked.includes(s) || (perGroup.get(s.group) ?? 0) >= 2) continue;
-    const k = side(s);
-    if (k) take(s, k);
-  }
-  // Fill up if group limits or quotas left gaps.
-  for (const s of pool) if (picked.length < variable && !picked.includes(s)) take(s, null);
-
+  const picked = choose(pool, mode, ['yoy'], variable);
   const v = picked;
   const finale = mode === 'nice' ? duoFinale : roastFinale;
   const slides = [
@@ -1275,6 +1251,40 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = 5): Wrapp
     dress(ctx, finale(ctx, v)),
   ];
   return { mode, slides: spreadThemes(slides), pool };
+}
+
+/**
+ * The variable stories for a deck: `forced` ids first (when present), then the
+ * best of the rest, at most 2 per group, split by tone as the mode's quota says.
+ */
+export function choose(pool: Slide[], mode: Mode, forced: string[], variable: number): Slide[] {
+  // "both" stories count towards whichever side still has room.
+  const quota = { ...QUOTA[mode] };
+  const side = (s: Slide): 'nice' | 'roast' | null => {
+    const t = s.tone ?? 'both';
+    if (t !== 'both') return quota[t] > 0 ? t : null;
+    return quota.roast >= quota.nice ? (quota.roast > 0 ? 'roast' : null) : 'nice';
+  };
+  const picked: Slide[] = [];
+  const perGroup = new Map<string, number>();
+  const take = (s: Slide, k: 'nice' | 'roast' | null) => {
+    picked.push(s);
+    bump(perGroup, s.group);
+    if (k) quota[k]--;
+  };
+  for (const id of forced) {
+    const s = pool.find((x) => x.id === id);
+    if (s && picked.length < variable) take(s, side(s));
+  }
+  for (const s of pool) {
+    if (picked.length >= variable) break;
+    if (picked.includes(s) || (perGroup.get(s.group) ?? 0) >= 2) continue;
+    const k = side(s);
+    if (k) take(s, k);
+  }
+  // Fill up if group limits or quotas left gaps.
+  for (const s of pool) if (picked.length < variable && !picked.includes(s)) take(s, null);
+  return picked;
 }
 
 const THEMES: Theme[] = ['mint', 'blue', 'pink', 'kaya', 'chilli', 'purple', 'midnight'];
@@ -1291,7 +1301,7 @@ function dress(ctx: Ctx, d: Draft): Slide {
 }
 
 /** Never show two slides of the same colour back to back. */
-function spreadThemes(slides: Slide[]): Slide[] {
+export function spreadThemes(slides: Slide[]): Slide[] {
   return slides.map((s, i, all) => {
     const prev = i > 0 ? all[i - 1].theme : undefined;
     if (s.theme !== prev) return s;

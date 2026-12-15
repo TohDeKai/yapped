@@ -3,13 +3,14 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
 import './style.css';
-import { ExportError, parseExport, type Chat } from './engine/parse';
+import { ExportError, isGroup, parseAnyExport, type Chat, type GroupChat } from './engine/parse';
+import { pickGroupSlides } from './engine/group';
 import { pickSlides, type Mode, type Slide } from './engine/stats';
 import { SITE_URL, WRAP_YEAR } from './config';
 import { decodeStory, storyUrl, type SharedStory } from './share-link';
 import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
-import { MODE_INFO, renderHandoff, renderLanding, renderModePicker } from './ui/screens';
+import { MODE_INFO, renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from './ui/screens';
 import { startViewer } from './ui/viewer';
 
 const app = document.getElementById('app')!;
@@ -54,10 +55,13 @@ function landing(error?: string) {
 async function load(file: File) {
   document.body.classList.add('busy');
   try {
-    const chat = parseExport(JSON.parse(await file.text()), WRAP_YEAR);
-    const names: [string, string] = [chat.people[0], chat.people[1]];
-    app.replaceChildren(renderModePicker({ people: names, year: chat.year, onPick: (mode) => begin(chat, mode) }));
-    window.scrollTo(0, 0);
+    const chat = parseAnyExport(JSON.parse(await file.text()), WRAP_YEAR);
+    if (isGroup(chat)) {
+      app.replaceChildren(
+        renderMemberPicker({ title: chat.title, year: chat.year, members: chat.members, onPick: (me) => pickMode(chat, me) }),
+      );
+      window.scrollTo(0, 0);
+    } else pickMode(chat);
   } catch (e) {
     landing(errorText(e));
   } finally {
@@ -65,21 +69,27 @@ async function load(file: File) {
   }
 }
 
+function pickMode(chat: Chat | GroupChat, me?: number) {
+  const who = isGroup(chat) ? chat.title : `${chat.people[0]} and ${chat.people[1]}`;
+  app.replaceChildren(renderModePicker({ who, year: chat.year, onPick: (mode) => begin(chat, mode, me) }));
+  window.scrollTo(0, 0);
+}
+
 /** The other version(s) offered at the end of each mode. */
 const FLIPS: Record<Mode, Mode[]> = { nice: ['roast'], roast: ['nice'], mix: ['nice', 'roast'] };
 
-async function begin(chat: Chat, mode: Mode) {
+async function begin(chat: Chat | GroupChat, mode: Mode, me?: number) {
   try {
-    const deck = (m: Mode) => pickSlides(chat, m).slides;
+    const deck = (m: Mode) => (isGroup(chat) ? pickGroupSlides(chat, m, me) : pickSlides(chat, m)).slides;
     const story: SharedStory = {
       year: chat.year,
       mode,
       slides: deck(mode),
       alts: Object.fromEntries(FLIPS[mode].map((m) => [m, deck(m)])),
     };
-    const names: [string, string] = [chat.people[0], chat.people[1]];
-    if (isPhone()) watch(story, names);
-    else await handoff(story, names);
+    const who = isGroup(chat) ? chat.title : `${chat.people[0]} and ${chat.people[1]}`;
+    if (isPhone()) watch(story, who);
+    else await handoff(story, who);
   } catch (e) {
     landing(errorText(e));
   }
@@ -92,19 +102,19 @@ function flipTo(story: SharedStory, mode: Mode): SharedStory {
   return { year: story.year, mode, slides: slides!, alts };
 }
 
-function watch(story: SharedStory, names?: [string, string]) {
+function watch(story: SharedStory, who?: string) {
   startViewer(app, story.slides, story.year, () => landing(), {
     endExtras: (visible) => [
       ...(story.mode ? FLIPS[story.mode] : [])
         .filter((m) => story.alts?.[m])
         .map((m) => {
           const b = el('button', `btn flip flip-${m}`, `Watch the ${MODE_INFO[m].name} version`);
-          b.addEventListener('click', () => watch(flipTo(story, m), names));
+          b.addEventListener('click', () => watch(flipTo(story, m), who));
           return b;
         }),
-      ...(names && !isPhone()
+      ...(who && !isPhone()
         ? [el('button', 'btn ghost', 'Watch on your phone')].map((b) => {
-            b.addEventListener('click', () => handoff({ ...story, slides: visible }, names));
+            b.addEventListener('click', () => handoff({ ...story, slides: visible }, who));
             return b;
           })
         : []),
@@ -112,12 +122,12 @@ function watch(story: SharedStory, names?: [string, string]) {
   });
 }
 
-async function handoff(story: SharedStory, names: [string, string]) {
+async function handoff(story: SharedStory, who: string) {
   const url = await storyUrl(siteUrl(), story);
   const qr = await qrSvg(url);
   app.replaceChildren(
     renderHandoff({
-      people: names,
+      who,
       year: story.year,
       count: story.slides.length,
       url,
@@ -126,7 +136,7 @@ async function handoff(story: SharedStory, names: [string, string]) {
         const r = await sendLink(url, navigator, { copyOnly: true });
         toast(r === 'copied' ? 'Link copied. Keep it to yourself!' : 'Couldn’t copy the link.');
       },
-      onWatchHere: () => watch(story, names),
+      onWatchHere: () => watch(story, who),
     }),
   );
   window.scrollTo(0, 0);

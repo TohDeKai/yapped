@@ -231,7 +231,7 @@ export const MODE_INFO: Record<Mode, { name: string; line: string; mascot: Masco
 };
 
 export interface ModePickerOptions {
-  people: [string, string];
+  who: string; // "Kai and Mei", or the group's name
   year: number;
   onPick: (mode: Mode) => void;
 }
@@ -259,9 +259,38 @@ export function renderModePicker(o: ModePickerOptions): HTMLElement {
       'main',
       'mode-main',
       el('div', 'eyebrow', 'PICK YOUR VIBE'),
-      el('h1', 'mode-title', `How should we wrap ${o.people[0]} and ${o.people[1]}'s ${o.year}?`),
+      el('h1', 'mode-title', `How should we wrap ${o.who}'s ${o.year}?`),
       el('div', 'mode-cards', ...cards),
       el('p', 'muted center', 'You can watch the other version at the end.'),
+    ),
+  );
+}
+
+// ---------- groups: which one is you? ----------
+
+const MAX_MEMBERS_SHOWN = 12;
+
+export interface MemberPickerOptions {
+  title: string;
+  year: number;
+  members: string[]; // most active first
+  onPick: (who: number | undefined) => void;
+}
+
+export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
+  const people = o.members.slice(0, MAX_MEMBERS_SHOWN).map((name, i) => button(name, 'member', () => o.onPick(i)));
+  return el(
+    'div',
+    'mode-picker member-picker',
+    header(),
+    el(
+      'main',
+      'mode-main',
+      el('div', 'eyebrow', `${o.title.toUpperCase()} · ${o.year}`),
+      el('h1', 'mode-title', 'Which one is you?'),
+      el('p', 'hero-sub', 'Optional. We’ll mark you on the leaderboards and add a slide about your year in the group.'),
+      el('div', 'members', ...people),
+      button('Skip, just show the group', 'link-btn', () => o.onPick(undefined)),
     ),
   );
 }
@@ -269,7 +298,7 @@ export function renderModePicker(o: ModePickerOptions): HTMLElement {
 // ---------- laptop → phone hand-off ----------
 
 export interface HandoffOptions {
-  people: [string, string];
+  who: string; // "Kai and Mei", or the group's name
   year: number;
   count: number;
   url: string;
@@ -296,7 +325,7 @@ export function renderHandoff(o: HandoffOptions): HTMLElement {
         'section',
         'handoff-copy',
         el('div', 'eyebrow', `READY · ${o.count} SLIDES`),
-        el('h1', 'handoff-title', `${o.people[0]} and ${o.people[1]}'s ${o.year} is ready. Watch it on your phone.`),
+        el('h1', 'handoff-title', `${o.who}'s ${o.year} is ready. Watch it on your phone.`),
         el('p', 'hero-sub', 'Point your phone camera at the code. Your story opens right there, ready to post to Instagram.'),
         el(
           'div',

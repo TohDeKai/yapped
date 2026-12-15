@@ -132,12 +132,14 @@ function lists(s: Slide): HTMLElement | null {
 }
 
 export function renderSlide(s: Slide, _index: number, year: number): HTMLElement {
-  const big = s.big ? el('div', 'big', s.big) : null;
+  // A leaderboard of 4+ rows needs the room: it drops the giant number.
+  const many = (s.bars?.length ?? 0) > 3;
+  const big = s.big && !many ? el('div', 'big', s.big) : null;
   if (big) big.style.fontSize = `${bigSize(s.big!)}px`;
   const data = bars(s) ?? chart(s) ?? lists(s);
   const root = el(
     'div',
-    `slide theme-${s.theme} slide-${s.id}${data ? ' has-data' : ''}`,
+    `slide theme-${s.theme} slide-${s.id}${data ? ' has-data' : ''}${many ? ' many-bars' : ''}`,
     el('div', 'top', el('div', 'kicker', s.kicker), big, el('h1', 'title', s.title)),
     data,
     mascotEl(s.mascot),

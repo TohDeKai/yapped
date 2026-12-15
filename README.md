@@ -1,6 +1,7 @@
 # Yapped
 
-Your Telegram year in texts, story style. Drop in a Telegram Desktop chat export (`result.json`)
+Your Telegram year in texts, story style. Drop in a Telegram Desktop export (`result.json`) of a
+1-on-1 chat or a group
 and get 10 swipeable slides: 5 fixed, plus the 5 most interesting stories for the mode you pick.
 Modes: **Sayang** (nice), **Roast** (toxic) or **Mix** (2 nice + 3 roast). Every story is tagged
 nice, roast or both in `TONE` (`src/engine/stats.ts`). With last year in the export, a
@@ -22,6 +23,8 @@ npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix)
 
 ## How it flows
 
+- **Groups:** after the drop, an optional "Which one is you?" step, then the same modes. Stories
+  are leaderboards: everyone in groups of up to 5, the top 3 in bigger ones (`src/engine/group.ts`).
 - **Laptop:** drop `result.json` → pick a mode → a QR code to watch on your phone (or "Watch here instead").
   The stats travel inside the link's `#` fragment, which browsers never send to a server.
 - **Phone, from the QR:** the story opens straight away, ready to share to Instagram.
@@ -42,6 +45,7 @@ Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links po
 - `src/ui/screens.ts`: landing (with the export how-to animation), phone send-link, laptop→phone handoff
 - `src/share-link.ts`: packs a finished story into a link; `src/links.ts`: share/copy and offline QR
 - `src/ui/export.ts`: PNG export and the native share sheet
+- `scripts/group-flow.mjs`: the same check for a group export
 - `scripts/screenshot.mjs`, `scripts/flows.mjs`: headless Chrome checks of the slides and the laptop→phone flow
 - `scripts/check-slides.mjs`: renders every slide a chat can make (plus a long-names stress slide) and fails on text that wraps, is cut off or leaves the frame
 - `tests/`: Vitest suite, synthetic chats only (never commit a real export)

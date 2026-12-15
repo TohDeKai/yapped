@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { parseExport } from '../src/engine/parse';
 import { pickSlides } from '../src/engine/stats';
 import { decodeStory, encodeStory, storyUrl } from '../src/share-link';
-import { busyYear, exportOf } from './fixtures';
+import { pickGroupSlides } from '../src/engine/group';
+import { parseGroupExport } from '../src/engine/parse';
+import { busyYear, exportOf, groupOf, groupYear } from './fixtures';
 
 const story = () => ({ year: 2026, slides: pickSlides(parseExport(exportOf(busyYear()), 2026)).slides });
 
@@ -56,6 +58,15 @@ describe('story links (watch on your phone)', () => {
     const s = story();
     const bad = { ...s, mode: 'nice' as const, alts: { roast: s.slides.map((x) => ({ ...x, theme: 'evil' as never })) } };
     expect(await decodeStory(await encodeStory(bad))).toBeNull();
+  });
+
+  it('carries group decks with 5-person leaderboards', async () => {
+    const g = parseGroupExport(groupOf(groupYear()), 2026);
+    const s = { year: 2026, mode: 'roast' as const, slides: pickGroupSlides(g, 'roast').slides, alts: { nice: pickGroupSlides(g, 'nice').slides } };
+    expect(s.slides[1].bars).toHaveLength(5);
+    const back = (await decodeStory(await encodeStory(s)))!;
+    expect(back).not.toBeNull();
+    expect(back.slides[1].bars).toEqual(s.slides[1].bars);
   });
 
   it('ignores links that are broken, tampered with or from another version', async () => {

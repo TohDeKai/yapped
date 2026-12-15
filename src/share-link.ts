@@ -79,7 +79,7 @@ function validSlide(v: any): v is Packed {
   if (!THEMES.has(v.theme) || !MASCOTS.has(v.mascot)) return false;
   if (!isStr(v.kicker) || !isStr(v.title) || !optStr(v.big) || !optStr(v.body)) return false;
   if (v.bars !== undefined) {
-    if (!Array.isArray(v.bars) || v.bars.length > 4) return false;
+    if (!Array.isArray(v.bars) || v.bars.length > 6) return false;
     if (!v.bars.every((b: any) => b && isStr(b.label, 80) && isNum(b.value) && isStr(b.display, 80))) return false;
   }
   if (v.chart !== undefined) {

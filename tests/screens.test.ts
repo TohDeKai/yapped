@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { renderHandoff, renderLanding, renderModePicker } from '../src/ui/screens';
+import { renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from '../src/ui/screens';
 
 describe('handoff screen (laptop → phone)', () => {
   const opts = () => ({
-    people: ['Kai', '<b>Mei</b>'] as [string, string],
+    who: 'Kai and <b>Mei</b>',
     year: 2026,
     count: 10,
     url: 'https://yapped.example/#s=v1.abc',
@@ -78,7 +78,7 @@ describe('landing', () => {
 describe('mode picker', () => {
   it('offers Sayang, Roast and Mix, and reports the pick', () => {
     const onPick = vi.fn();
-    const el = renderModePicker({ people: ['Kai', '<i>Sam</i>'], year: 2026, onPick });
+    const el = renderModePicker({ who: 'Kai and <i>Sam</i>', year: 2026, onPick });
     expect(el.querySelector('h1')!.textContent).toMatch(/Kai and <i>Sam<\/i>/);
     expect(el.querySelector('h1 i')).toBeNull();
     const cards = [...el.querySelectorAll('button.mode-card')] as HTMLButtonElement[];
@@ -90,7 +90,28 @@ describe('mode picker', () => {
   });
 
   it('says you can watch the other version at the end', () => {
-    const el = renderModePicker({ people: ['Kai', 'Sam'], year: 2026, onPick: vi.fn() });
+    const el = renderModePicker({ who: 'Kai and Sam', year: 2026, onPick: vi.fn() });
     expect(el.textContent).toMatch(/other version at the end/);
+  });
+});
+
+describe('member picker (groups)', () => {
+  const members = Array.from({ length: 20 }, (_, i) => (i === 0 ? '<b>Kai</b>' : `Member ${i}`));
+
+  it('lists the most active members as text, up to 12', () => {
+    const el = renderMemberPicker({ title: 'Kopi Gang', year: 2026, members, onPick: vi.fn() });
+    const opts = [...el.querySelectorAll('button.member')];
+    expect(opts).toHaveLength(12);
+    expect(opts[0].textContent).toBe('<b>Kai</b>');
+    expect(el.querySelector('button.member b')).toBeNull();
+  });
+
+  it('reports who you are, or nobody when you skip', () => {
+    const onPick = vi.fn();
+    const el = renderMemberPicker({ title: 'Kopi Gang', year: 2026, members, onPick });
+    (el.querySelectorAll('button.member')[2] as HTMLButtonElement).click();
+    expect(onPick).toHaveBeenLastCalledWith(2);
+    ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Skip')) as HTMLButtonElement).click();
+    expect(onPick).toHaveBeenLastCalledWith(undefined);
   });
 });

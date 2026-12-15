@@ -65,7 +65,9 @@ export function buildGroupCtx(chat: GroupChat, mode: Mode = 'nice', me?: number)
 
 // ---------- helpers ----------
 
-const label = (ctx: GroupCtx, w: number) => (w === ctx.me ? `${ctx.name(w)} (you)` : ctx.name(w));
+/** Long names and titles are cut so they fit on one line of a slide. */
+export const short = (t: string, max: number) => ([...t].length > max ? `${[...t].slice(0, max - 1).join('').trimEnd()}…` : t);
+const label = (ctx: GroupCtx, w: number) => (w === ctx.me ? `${short(ctx.name(w), 16)} (you)` : short(ctx.name(w), 22));
 
 /** Ranked bars: everyone in a small group, else the top 3 (plus nobody with zero). */
 function board(ctx: GroupCtx, v: number[], display = (x: number) => fmt(x)): Bar[] {
@@ -101,7 +103,7 @@ function intro(ctx: GroupCtx): GDraft {
   const w = sum(ctx.words);
   return {
     id: 'g-intro', group: 'fixed', fixed: true, score: 1,
-    kicker: `${ctx.chat.title} · ${ctx.chat.year} Yapped`,
+    kicker: [...ctx.chat.title].length > 16 ? short(ctx.chat.title, 26) : `${ctx.chat.title} · ${ctx.chat.year} Yapped`,
     big: fmt(ctx.msgs.length),
     title: `messages from ${fmt(ctx.n)} people`,
     body: `${fmt(w)} words across ${ctx.days.size} days.`,
@@ -118,7 +120,9 @@ function yappers(ctx: GroupCtx): GDraft {
     id: 'g-yappers', group: 'fixed', fixed: true, score: 1,
     kicker: 'Top yappers',
     title,
-    body: `${ctx.name(t)} sent ${share}% of all messages.`,
+    body: ctx.roast && share >= 30
+      ? `Everyone else combined: ${100 - share}%.`
+      : `${ctx.name(t)} sent ${share}% of all messages.`,
     bars: board(ctx, ctx.count),
   };
 }
@@ -136,7 +140,7 @@ function vocab(ctx: GroupCtx): GDraft {
     kicker: 'The group’s top words',
     title: 'Your group’s vocabulary',
     lists: [{
-      who: ctx.chat.title,
+      who: short(ctx.chat.title, 26),
       items: topOf(all, 5).map(([text, c]) => ({ text, count: `${fmt(c)}×` })),
       ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}),
     }],
@@ -164,7 +168,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
   const t = best.score > 0.3 ? best : { name: 'The Chaotic Neutrals', nice: 'Impossible to categorise.', roast: 'Impossible to categorise. Impossible to mute.', score: 0 };
   return {
     id: 'g-finale', group: 'fixed', fixed: true, score: 1,
-    kicker: `${ctx.chat.title} · ${ctx.chat.year}`,
+    kicker: [...ctx.chat.title].length > 20 ? short(ctx.chat.title, 26) : `${ctx.chat.title} · ${ctx.chat.year}`,
     title: ctx.roast ? `Diagnosis: ${t.name}` : t.name,
     body: ctx.roast ? t.roast : t.nice,
     lists: [{
@@ -173,7 +177,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
       items: [
         { text: 'messages', count: fmt(total) },
         { text: 'people talking', count: fmt(ctx.n) },
-        ...picked.filter((s) => !s.fixed && s.big).slice(0, 2).map((s) => ({ text: s.kicker, count: s.big! })),
+        ...picked.filter((s) => !s.fixed && s.big && s.id !== 'g-you').slice(0, 2).map((s) => ({ text: s.kicker, count: s.big! })),
       ],
     }],
   };

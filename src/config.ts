@@ -1,0 +1,10 @@
+// Settings to fill in at deploy time.
+
+/** Shown on every slide footer ("Make yours → …"). Set once the Cloudflare Pages URL is known. */
+export const SITE_URL = '';
+
+/** Cloudflare Web Analytics token (page views only, cookieless). Empty = no analytics. */
+export const CF_ANALYTICS_TOKEN = '';
+
+/** The year every story wraps. Hard-coded for the 2026 launch. */
+export const WRAP_YEAR = 2026;

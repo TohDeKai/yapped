@@ -16,6 +16,9 @@ await desk.goto(url);
 await desk.waitForTimeout(6800); // land on the JSON scene of the animation
 await desk.screenshot({ path: `${out}/desk-landing.png` });
 await desk.setInputFiles('input[type=file]', file);
+await desk.waitForSelector('.mode-card');
+await desk.screenshot({ path: `${out}/desk-modes.png` });
+await desk.click('.mode-card[data-mode=nice]');
 await desk.waitForSelector('.handoff .qr svg');
 await desk.screenshot({ path: `${out}/desk-handoff.png` });
 await desk.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -35,6 +38,17 @@ await phone.waitForSelector('.slide');
 await phone.waitForTimeout(1500);
 await phone.screenshot({ path: `${out}/phone-from-link.png` });
 console.log('phone link →', await phone.locator('.seg').count(), 'slides');
+// Skip to the end and flip to the roast version.
+for (let i = 0; i < 12; i++) await phone.keyboard.press('ArrowRight');
+await phone.waitForSelector('.end-screen');
+await phone.screenshot({ path: `${out}/phone-end.png`, fullPage: true });
+await phone.click('text=Watch the Roast version');
+await phone.waitForSelector('.slide');
+await phone.waitForTimeout(1200);
+await phone.screenshot({ path: `${out}/phone-roast-first.png` });
+for (let i = 0; i < 12; i++) await phone.keyboard.press('ArrowRight');
+await phone.waitForSelector('.end-screen');
+console.log('flipped →', await phone.locator('.end-screen .flip').allTextContents());
 
 // Phone landing and a broken link.
 await phone.goto(url);

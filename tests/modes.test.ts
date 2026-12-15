@@ -126,6 +126,18 @@ describe('friends no more (year over year)', () => {
   });
 });
 
+describe('reply speed, then vs now', () => {
+  it('skips a slowdown that is still under 2 minutes', () => {
+    const fast = (year: number, gap: number) =>
+      Array.from({ length: 40 }, (_, i) => [
+        msg({ from: ME, at: `${year}-02-${String(1 + (i % 28)).padStart(2, '0')}T${String(8 + Math.floor(i / 28)).padStart(2, '0')}:00:00` }),
+        msg({ from: THEM, at: `${year}-02-${String(1 + (i % 28)).padStart(2, '0')}T${String(8 + Math.floor(i / 28)).padStart(2, '0')}:00:${String(gap).padStart(2, '0')}` }),
+      ]).flat();
+    const ctx = buildCtx(parseExport(exportOf([...fast(2025, 7), ...fast(2026, 14)]), 2026), 'roast');
+    expect(CANDIDATES.map((c) => c(ctx)).find((d) => d?.id === 'reply-then-now')).toBeUndefined();
+  });
+});
+
 describe('new stories', () => {
   const pool = (raw: unknown[], mode: Mode = 'nice') => {
     const ctx = buildCtx(parseExport(exportOf(raw), 2026), mode);

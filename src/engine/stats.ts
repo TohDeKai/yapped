@@ -906,7 +906,7 @@ const replyThenNow: Candidate = (ctx) => {
   }
   if (!best) return null;
   const ratio = best.now / Math.max(best.then, 1);
-  if (ratio < 1.5) return null;
+  if (ratio < 1.5 || best.now < 120) return null; // 7 sec → 14 sec isn't worth a roast
   const year = ctx.chat.year;
   return {
     id: 'reply-then-now', group: 'yoy', fixed: false, score: 0.3 + sat(ratio - 1, 3) * 0.6,

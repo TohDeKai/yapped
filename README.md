@@ -1,7 +1,10 @@
 # Yapped
 
 Your Telegram year in texts, story style. Drop in a Telegram Desktop chat export (`result.json`)
-and get 10 swipeable slides: 5 fixed, plus the 5 most interesting picked from a pool of 31.
+and get 10 swipeable slides: 5 fixed, plus the 5 most interesting stories for the mode you pick.
+Modes: **Sayang** (nice), **Roast** (toxic) or **Mix** (2 nice + 3 roast). Every story is tagged
+nice, roast or both in `TONE` (`src/engine/stats.ts`). With last year in the export, a
+year-over-year verdict ("Friends No More?!") compares the same dates in both years.
 Each slide can be shared or saved as a 1080×1920 Instagram Story image.
 
 Everything runs in the browser. The chat is never uploaded anywhere.
@@ -14,16 +17,17 @@ npm run dev          # local dev server (http://localhost:5173)
 npm test             # unit tests (Vitest)
 npm run typecheck
 npm run build        # static site in dist/, host anywhere
-npm run stats -- path/to/result.json   # print the slides in the terminal
+npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix) in the terminal
 ```
 
 ## How it flows
 
-- **Laptop:** drop `result.json` → a QR code to watch on your phone (or "Watch here instead").
+- **Laptop:** drop `result.json` → pick a mode → a QR code to watch on your phone (or "Watch here instead").
   The stats travel inside the link's `#` fragment, which browsers never send to a server.
 - **Phone, from the QR:** the story opens straight away, ready to share to Instagram.
 - **Phone, from scratch:** "Exporting needs a laptop" with a Send me the link button.
-- **End screen:** thumbnails, unhide, save all, and "Watch on your phone" on laptops.
+- **End screen:** thumbnails, unhide, save all, "Watch the Roast/Sayang version" (the flipped
+  decks travel in the same link), and "Watch on your phone" on laptops.
 
 Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links point at the live site.
 

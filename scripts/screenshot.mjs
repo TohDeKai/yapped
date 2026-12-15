@@ -10,6 +10,9 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 await page.goto(url);
 await page.screenshot({ path: `${out}/00-landing.png` });
 await page.setInputFiles('input[type=file]', file);
+await page.waitForSelector('.mode-card');
+await page.screenshot({ path: `${out}/00-modes.png` });
+await page.click(`.mode-card[data-mode=${process.env.MODE || 'nice'}]`);
 await page.waitForSelector('.slide');
 const n = await page.locator('.seg').count();
 for (let i = 0; i < n; i++) {

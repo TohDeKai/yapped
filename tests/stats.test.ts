@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { parseExport } from '../src/engine/parse';
+import { SLIDE_MASCOT } from '../src/engine/mascots';
+import { buildCtx, fmtDuration, median, pickSlides } from '../src/engine/stats';
+import { ME, THEM, busyYear, exportOf, msg } from './fixtures';
+
+const busy = () => parseExport(exportOf(busyYear()), 2026);
+
+describe('helpers', () => {
+  it('formats durations', () => {
+    expect(fmtDuration(42)).toBe('42 sec');
+    expect(fmtDuration(600)).toBe('10 min');
+    expect(fmtDuration(3 * 3600 + 5 * 60)).toBe('3 h 5 min');
+    expect(fmtDuration(5 * 86400)).toBe('5 days');
+  });
+
+  it('takes the median', () => {
+    expect(median([5, 1, 3])).toBe(3);
+    expect(median([1, 2, 3, 4])).toBe(2.5);
+  });
+});
+
+describe('buildCtx', () => {
+  it('counts conversations started and reply times', () => {
+    const chat = parseExport(
+      exportOf([
+        msg({ from: ME, at: '2026-01-01T09:00:00' }),
+        msg({ from: THEM, at: '2026-01-01T09:02:00' }),
+        msg({ from: THEM, at: '2026-01-02T09:00:00' }), // new conversation, after a 24 h gap
+        msg({ from: ME, at: '2026-01-02T09:10:00' }),
+      ]),
+      2026,
+    );
+    const ctx = buildCtx(chat);
+    expect(ctx.starts).toEqual([1, 1]);
+    expect(ctx.replyTimes[1]).toEqual([120]);
+    expect(ctx.replyTimes[0]).toEqual([600]);
+  });
+});
+
+describe('pickSlides', () => {
+  it('makes 10 slides: intro first, finale last, 5 fixed', () => {
+    const { slides } = pickSlides(busy());
+    expect(slides).toHaveLength(10);
+    expect(slides[0].id).toBe('intro');
+    expect(slides.at(-1)!.id).toBe('finale');
+    expect(slides.filter((s) => s.fixed).map((s) => s.id)).toEqual(['intro', 'yapper', 'clock', 'vocab', 'finale']);
+  });
+
+  it('keeps the variable picks varied: at most 2 per group', () => {
+    const { slides } = pickSlides(busy());
+    const groups = slides.filter((s) => !s.fixed).map((s) => s.group);
+    for (const g of new Set(groups)) expect(groups.filter((x) => x === g).length).toBeLessThanOrEqual(2);
+  });
+
+  it('picks the highest scoring candidates', () => {
+    const { slides, pool } = pickSlides(busy());
+    const picked = slides.filter((s) => !s.fixed);
+    const worstPicked = Math.min(...picked.map((s) => s.score));
+    const best = pool[0];
+    expect(picked).toContainEqual(expect.objectContaining({ id: best.id }));
+    expect(worstPicked).toBeGreaterThan(0);
+  });
+
+  it('never puts two slides of the same colour next to each other', () => {
+    const { slides } = pickSlides(busy());
+    for (let i = 1; i < slides.length; i++) expect(slides[i].theme).not.toBe(slides[i - 1].theme);
+  });
+
+  it('gives every slide its brand mascot', () => {
+    const { slides } = pickSlides(busy());
+    for (const s of slides) {
+      if (s.id === 'clock') expect(['owl', 'kopi']).toContain(s.mascot);
+      else expect(s.mascot).toBe(SLIDE_MASCOT[s.id]);
+    }
+  });
+
+  it('uses the owl for a night-time chat', () => {
+    const night = [
+      ...Array.from({ length: 20 }, (_, i) => msg({ from: i % 2 ? ME : THEM, at: `2026-05-0${1 + (i % 5)}T02:${String(10 + i).padStart(2, '0')}:00` })),
+    ];
+    const clock = pickSlides(parseExport(exportOf(night), 2026)).slides.find((s) => s.id === 'clock')!;
+    expect(clock.mascot).toBe('owl');
+  });
+
+  it('still works for a tiny chat, with fewer variable slides', () => {
+    const tiny = parseExport(
+      exportOf([msg({ from: ME, at: '2026-01-01T10:00:00' }), msg({ from: THEM, at: '2026-01-01T10:01:00' })]),
+      2026,
+    );
+    const { slides } = pickSlides(tiny);
+    expect(slides.length).toBeGreaterThanOrEqual(5);
+    expect(slides.length).toBeLessThanOrEqual(10);
+  });
+});
+
+describe('privacy: slides never quote real messages', () => {
+  const secret = 'Name: Test Person Passport No: K7654321Z DOB: 01/01/2000 this is a long private message right here';
+  const question = 'are you free on the secret date we talked about?';
+
+  const chat = () =>
+    parseExport(
+      exportOf([
+        ...busyYear(),
+        msg({ from: ME, at: '2026-12-20T10:00:00', text: secret }),
+        msg({ from: THEM, at: '2026-12-21T09:00:00', text: question }),
+        msg({ from: ME, at: '2026-12-22T09:00:00', text: 'yes' }),
+      ]),
+      2026,
+    );
+
+  it('keeps message text out of every candidate slide', () => {
+    const { pool, slides } = pickSlides(chat());
+    const all = JSON.stringify([...pool, ...slides]);
+    expect(all).not.toContain('K7654321Z');
+    expect(all).not.toContain('secret date');
+  });
+
+  it('has no quote field on any slide', () => {
+    const { pool } = pickSlides(chat());
+    for (const s of pool) expect(s).not.toHaveProperty('quote');
+  });
+
+  it('reports "left on read" and "essay" as counts', () => {
+    const { pool } = pickSlides(chat());
+    const lor = pool.find((s) => s.id === 'left-on-read');
+    const essay = pool.find((s) => s.id === 'essayist');
+    expect(lor?.big).toMatch(/h|days/);
+    expect(essay?.big).toMatch(/\d+ words/);
+  });
+});

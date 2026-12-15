@@ -78,6 +78,7 @@ describe('pickSlides', () => {
     const { slides } = pickSlides(busy());
     for (const s of slides) {
       if (s.id === 'clock') expect(['owl', 'kopi']).toContain(s.mascot);
+      else if (s.id === 'yoy') continue; // the mascot follows the verdict
       else expect(s.mascot).toBe(SLIDE_MASCOT[s.id]);
     }
   });
@@ -116,9 +117,9 @@ describe('privacy: slides never quote real messages', () => {
       2026,
     );
 
-  it('keeps message text out of every candidate slide', () => {
-    const { pool, slides } = pickSlides(chat());
-    const all = JSON.stringify([...pool, ...slides]);
+  it('keeps message text out of every candidate slide, in every mode', () => {
+    const decks = (['nice', 'roast', 'mix'] as const).map((m) => pickSlides(chat(), m));
+    const all = JSON.stringify(decks.flatMap((d) => [...d.pool, ...d.slides]));
     expect(all).not.toContain('K7654321Z');
     expect(all).not.toContain('secret date');
   });
@@ -129,7 +130,7 @@ describe('privacy: slides never quote real messages', () => {
   });
 
   it('reports "left on read" and "essay" as counts', () => {
-    const { pool } = pickSlides(chat());
+    const { pool } = pickSlides(chat(), 'roast');
     const lor = pool.find((s) => s.id === 'left-on-read');
     const essay = pool.find((s) => s.id === 'essayist');
     expect(lor?.big).toMatch(/h|days/);

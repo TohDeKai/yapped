@@ -39,6 +39,7 @@ Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links po
 - `src/share-link.ts`: packs a finished story into a link; `src/links.ts`: share/copy and offline QR
 - `src/ui/export.ts`: PNG export and the native share sheet
 - `scripts/screenshot.mjs`, `scripts/flows.mjs`: headless Chrome checks of the slides and the laptop→phone flow
+- `scripts/check-slides.mjs`: renders every slide a chat can make (plus a long-names stress slide) and fails on text that wraps, is cut off or leaves the frame
 - `tests/`: Vitest suite, synthetic chats only (never commit a real export)
 
 ## Licence

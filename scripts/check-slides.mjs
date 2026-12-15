@@ -1,0 +1,74 @@
+// Dev check: renders every slide a chat can produce (the picked 10 and the rest
+// of the pool), plus a stress slide with long names and words, at full
+// 1080×1920, then flags any text that wraps where it must not, is cut off, or
+// spills out of the frame. Needs the dev server running (npm run dev).
+// Usage: node scripts/check-slides.mjs <url> <result.json> [outdir for screenshots]
+import fs from 'node:fs';
+import { chromium } from 'playwright-core';
+
+const [url, file, out] = process.argv.slice(2);
+if (!url || !file) {
+  console.error('usage: node scripts/check-slides.mjs <url> <result.json> [outdir]');
+  process.exit(2);
+}
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || '/usr/bin/google-chrome',
+  args: ['--no-sandbox'],
+});
+const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
+await page.goto(url);
+
+const STRESS = {
+  id: 'stress', group: 'fixed', fixed: true, score: 1, theme: 'blue', mascot: 'kopi',
+  kicker: 'Your top words', title: 'Your vocabulary, ranked',
+  lists: [
+    { who: 'Christopher Tan Wei Ming Jonathan', items: [{ text: 'hahahahahahahahaha', count: '1,234×' }, { text: 'wahlaoeh', count: '88×' }, { text: 'sayang', count: '7×' }], emoji: { text: '😭', count: '120×' } },
+    { who: 'Adi', items: [{ text: 'basically', count: '42×' }, { text: 'literally', count: '9×' }, { text: 'actually', count: '3×' }] },
+  ],
+};
+
+const ids = await page.evaluate(async ({ json, stress }) => {
+  await import('/src/style.css');
+  const { parseExport } = await import('/src/engine/parse.ts');
+  const { pickSlides } = await import('/src/engine/stats.ts');
+  const { WRAP_YEAR } = await import('/src/config.ts');
+  const { slides, pool } = pickSlides(parseExport(JSON.parse(json), WRAP_YEAR));
+  window.__slides = [...slides, ...pool.filter((s) => !slides.includes(s)), stress];
+  await document.fonts.ready;
+  document.body.style.margin = '0';
+  return window.__slides.map((s) => s.id);
+}, { json: fs.readFileSync(file, 'utf8'), stress: STRESS });
+
+let bad = 0;
+for (let i = 0; i < ids.length; i++) {
+  const issues = await page.evaluate(async (i) => {
+    const { renderSlide } = await import('/src/ui/slide.ts');
+    const n = renderSlide(window.__slides[i], i, 2026);
+    n.querySelectorAll('*').forEach((e) => (e.style.animation = 'none'));
+    document.body.replaceChildren(n);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const out = [];
+    const frame = n.getBoundingClientRect();
+    const name = (e) => `${e.className || e.tagName.toLowerCase()} "${e.textContent.trim().slice(0, 24)}"`;
+    for (const e of n.querySelectorAll('*')) {
+      const r = e.getBoundingClientRect();
+      if (r.width && (r.bottom > frame.bottom + 1 || r.right > frame.right + 1)) out.push(`outside the frame: ${name(e)}`);
+    }
+    for (const e of n.querySelectorAll('.list li, .list-who, .bar-label, .kicker')) {
+      const cs = getComputedStyle(e);
+      const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
+      if (e.getBoundingClientRect().height > line * 1.5) out.push(`wraps: ${name(e)}`);
+    }
+    for (const e of n.querySelectorAll('.li-text, .list-who'))
+      if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${name(e)}`);
+    return [...new Set(out)];
+  }, i);
+  if (out) await page.screenshot({ path: `${out}/${String(i).padStart(2, '0')}-${ids[i]}.png` });
+  const expected = ids[i] === 'stress'; // the stress names are meant to be cut
+  const real = expected ? issues.filter((x) => !x.startsWith('cut off')) : issues;
+  if (real.length) bad++;
+  console.log(`${real.length ? '✗' : '✓'} ${ids[i]}${issues.length ? '\n    ' + issues.join('\n    ') : ''}`);
+}
+await browser.close();
+console.log(bad ? `${bad} slide(s) with layout problems` : `${ids.length} slides, no layout problems`);
+process.exit(bad ? 1 : 0);

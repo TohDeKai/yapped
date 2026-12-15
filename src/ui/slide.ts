@@ -2,7 +2,7 @@
 // stat on top, mascot in the middle, the roast in a speech bubble, then the
 // footer. The viewer scales it to fit; the exporter snapshots it at full size.
 
-import type { Mascot, Slide } from '../engine/stats';
+import type { ListRow, Mascot, Slide, SlideList } from '../engine/stats';
 import { SITE_URL } from '../config';
 
 export const W = 1080;
@@ -83,14 +83,51 @@ function chart(s: Slide): HTMLElement | null {
   );
 }
 
+// List rows never wrap: a long word shrinks the whole list instead. Widths are
+// estimates in em of the display font, so the check script (scripts/check-slides.mjs)
+// measures the real thing; anything still too wide is cut with an ellipsis.
+const CONTENT_W = W - 2 * 96;
+const COL_GAP = 48;
+const LIST_MAX = 66;
+const LIST_MIN = 44;
+const len = (t: string) => [...t].length;
+
+export function listFontSize(l: SlideList, cols: number): number {
+  const colW = (CONTENT_W - COL_GAP * (cols - 1)) / cols;
+  const rows = [...l.items, ...(l.emoji ? [l.emoji] : [])];
+  const em = Math.max(
+    ...rows.map((r) => {
+      if (l.ranked === false) return 0.64 * len((r.count ?? '') + r.text) + 0.3; // "157 messages"
+      const count = r.count ? 0.36 * len(r.count) + 0.4 : 0; // count is set at 0.6em
+      return 1.3 + 0.64 * len(r.text) + count;
+    }),
+    1,
+  );
+  return Math.round(Math.max(LIST_MIN, Math.min(LIST_MAX, colW / em)));
+}
+
+// Ranked rows read "word ... 42×"; plain rows read "157 messages".
+function row(r: ListRow, ranked: boolean): HTMLElement {
+  const text = el('span', 'li-text', r.text);
+  const count = r.count ? el('span', 'li-count', r.count) : null;
+  return ranked ? el('li', '', text, count) : el('li', '', count, text);
+}
+
 function lists(s: Slide): HTMLElement | null {
   if (!s.lists?.length) return null;
+  const cols = s.lists.length;
   return el(
     'div',
-    `lists n${s.lists.length}`,
-    ...s.lists.map((l) =>
-      el('div', 'list', el('div', 'list-who', l.who), el('ol', '', ...l.items.map((it) => el('li', '', it)))),
-    ),
+    `lists n${cols}`,
+    ...s.lists.map((l) => {
+      const ranked = l.ranked !== false;
+      const list = el(ranked ? 'ol' : 'ul', '', ...l.items.map((r) => row(r, ranked)));
+      const size = `${listFontSize(l, cols)}px`;
+      list.style.fontSize = size;
+      const emoji = l.emoji ? el('ul', 'li-emoji', row(l.emoji, true)) : null;
+      if (emoji) emoji.style.fontSize = size;
+      return el('div', ranked ? 'list' : 'list plain', el('div', 'list-who', l.who), list, emoji);
+    }),
   );
 }
 

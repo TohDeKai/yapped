@@ -14,6 +14,8 @@ describe('story links (watch on your phone)', () => {
     expect(back!.year).toBe(2026);
     expect(back!.slides.map((x) => x.id)).toEqual(s.slides.map((x) => x.id));
     expect(back!.slides[1]).toMatchObject({ title: s.slides[1].title, bars: s.slides[1].bars, mascot: s.slides[1].mascot });
+    const vocab = (x: typeof s.slides) => x.find((y) => y.id === 'vocab')!.lists;
+    expect(vocab(back!.slides)).toEqual(vocab(s.slides));
   });
 
   it('puts the story after the #, so it is never sent to the server', async () => {

@@ -1061,7 +1061,8 @@ body.busy .drop {
 
 /* lists: top words, finale */
 .lists { display: grid; gap: 48px; }
-.lists.n2 { grid-template-columns: 1fr 1fr; }
+.lists.n2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.list { min-width: 0; }
 
 .list-who {
   font-size: 46px;
@@ -1070,17 +1071,69 @@ body.busy .drop {
   margin-bottom: 12px;
 }
 
-.list ol {
+.list ol,
+.list ul {
   margin: 0;
   padding-left: 1.3em;
   font-family: var(--display);
   font-size: 66px;
   font-weight: 800;
   line-height: 1.3;
-  overflow-wrap: anywhere;
 }
 
-.slide-finale .list ol { font-family: var(--font); font-size: 50px; font-weight: 700; }
+.list ol,
+.list ul { list-style: none; counter-reset: rank; }
+.list.plain ul { padding-left: 0; }
+
+/* rows are flex boxes, which drop the native list marker, so number them by hand */
+.list ol > li { counter-increment: rank; position: relative; }
+.list ol > li::before {
+  content: counter(rank) '.';
+  position: absolute;
+  right: calc(100% + 0.25em);
+}
+.list ol > li:only-child::before { content: none; } /* no "1." on a list of one */
+
+/* one row = word and count on the same line, never wrapped */
+.list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+
+.li-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.li-count {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font);
+  font-size: 0.6em;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.list.plain .li-count {
+  margin-left: 0;
+  font-family: var(--display);
+  font-size: 1em;
+  font-weight: 800;
+  opacity: 1;
+}
+
+.list.plain .li-text { font-family: var(--font); font-weight: 700; opacity: 0.75; }
+
+.li-emoji { margin-top: 0.15em; }
+
+.list-who {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .slide.no-anim .mascot { animation: none; }
 

@@ -4,83 +4,124 @@ import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
 import './style.css';
 import { ExportError, parseExport } from './engine/parse';
-import { pickSlides } from './engine/stats';
+import { pickSlides, type Slide } from './engine/stats';
+import { SITE_URL, WRAP_YEAR } from './config';
+import { decodeStory, storyUrl } from './share-link';
+import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
-
-import { WRAP_YEAR } from './config';
+import { renderHandoff, renderLanding } from './ui/screens';
 import { startViewer } from './ui/viewer';
 
 const app = document.getElementById('app')!;
+const siteUrl = () => SITE_URL || location.origin + location.pathname;
 
-function landing() {
-  const input = el('input') as HTMLInputElement;
-  input.type = 'file';
-  input.accept = '.json,application/json';
-  input.hidden = true;
+function errorText(e: unknown): string {
+  if (e instanceof ExportError) return e.message;
+  if (e instanceof SyntaxError) return 'That file isn’t valid JSON. Make sure you picked “Machine-readable JSON” when exporting.';
+  return `Something went wrong: ${(e as Error).message}`;
+}
 
-  const error = el('p', 'error');
-  const drop = el(
-    'label',
-    'drop',
-    input,
-    el('span', 'drop-icon', '📂'),
-    el('strong', '', 'Drop your result.json here'),
-    el('span', 'muted', 'or tap to choose it'),
-  );
+function toast(msg: string) {
+  const t = el('div', 'toast', msg);
+  document.body.append(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => t.remove(), 2400);
+}
 
-  const steps = el(
-    'ol',
-    'steps',
-    el('li', '', 'Open ', el('b', '', 'Telegram Desktop'), ' (the phone app can’t export).'),
-    el('li', '', 'Open your chat, tap ', el('b', '', '⋮'), ' then ', el('b', '', 'Export chat history'), '.'),
-    el('li', '', 'Untick photos and videos, set format to ', el('b', '', 'Machine-readable JSON'), '.'),
-    el('li', '', 'Drop the ', el('b', '', 'result.json'), ' file below.'),
-  );
-
+function landing(error?: string) {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  const phone = isPhone();
+  const linkText = { title: 'Yapped: make your Telegram Wrapped on a laptop' };
   app.replaceChildren(
-    el(
-      'div',
-      'landing',
-      el('div', 'logo', 'Yapped'),
-      el('p', 'tagline', 'Your Telegram year in texts. Who yaps more, who replies slower, and who laughs the loudest.'),
-      steps,
-      drop,
-      error,
-      el('p', 'privacy', '🔒 Runs entirely in your browser. Your chat never leaves your device.'),
+    renderLanding(
+      { phone, error },
+      {
+        onFile: load,
+        onSendLink: async () => {
+          const r = await sendLink(siteUrl(), navigator, linkText);
+          if (r === 'copied') toast('Link copied. Paste it into Saved Messages.');
+        },
+        onCopyLink: async () => {
+          const r = await sendLink(siteUrl(), navigator, { ...linkText, copyOnly: true });
+          toast(r === 'copied' ? 'Link copied' : 'Couldn’t copy. Long-press the address bar instead.');
+        },
+      },
     ),
   );
+  window.scrollTo(0, 0);
+}
 
-  async function load(file: File) {
-    error.textContent = '';
-    drop.classList.add('busy');
-    try {
-      const chat = parseExport(JSON.parse(await file.text()), WRAP_YEAR);
-      const { slides } = pickSlides(chat);
-      startViewer(app, slides, chat.year, landing);
-    } catch (e) {
-      error.textContent =
-        e instanceof ExportError
-          ? e.message
-          : e instanceof SyntaxError
-            ? 'That file isn’t valid JSON. Make sure you picked “Machine-readable JSON” when exporting.'
-            : `Something went wrong: ${(e as Error).message}`;
-    } finally {
-      drop.classList.remove('busy');
-    }
+async function load(file: File) {
+  document.body.classList.add('busy');
+  try {
+    const chat = parseExport(JSON.parse(await file.text()), WRAP_YEAR);
+    const { slides } = pickSlides(chat);
+    const names: [string, string] = [chat.people[0], chat.people[1]];
+    if (isPhone()) watch(slides, chat.year, names);
+    else await handoff(slides, chat.year, names);
+  } catch (e) {
+    landing(errorText(e));
+  } finally {
+    document.body.classList.remove('busy');
   }
+}
 
-  input.addEventListener('change', () => input.files?.[0] && load(input.files[0]));
-  drop.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    drop.classList.add('over');
-  });
-  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => {
-    e.preventDefault();
-    drop.classList.remove('over');
-    const f = e.dataTransfer?.files?.[0];
-    if (f) load(f);
+function watch(slides: Slide[], year: number, names?: [string, string]) {
+  startViewer(app, slides, year, () => landing(), {
+    endExtras: (visible) =>
+      names && !isPhone()
+        ? [el('button', 'btn ghost', 'Watch on your phone')].map((b) => {
+            b.addEventListener('click', () => handoff(visible, year, names));
+            return b;
+          })
+        : [],
   });
 }
 
-landing();
+async function handoff(slides: Slide[], year: number, names: [string, string]) {
+  const url = await storyUrl(siteUrl(), { year, slides });
+  const qr = await qrSvg(url);
+  app.replaceChildren(
+    renderHandoff({
+      people: names,
+      year,
+      count: slides.length,
+      url,
+      qr,
+      onCopy: async () => {
+        const r = await sendLink(url, navigator, { copyOnly: true });
+        toast(r === 'copied' ? 'Link copied. Keep it to yourself!' : 'Couldn’t copy the link.');
+      },
+      onWatchHere: () => watch(slides, year, names),
+    }),
+  );
+  window.scrollTo(0, 0);
+}
+
+// Drop result.json anywhere on the landing page.
+window.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  document.body.classList.add('dragging');
+});
+window.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) document.body.classList.remove('dragging');
+});
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.body.classList.remove('dragging');
+  if ((e.target as HTMLElement).closest?.('.drop')) return; // the zone handles its own drop
+  const f = e.dataTransfer?.files?.[0];
+  if (f && app.querySelector('.landing')) load(f);
+});
+
+async function route() {
+  if (location.hash.startsWith('#s=')) {
+    const shared = await decodeStory(location.hash);
+    if (shared) return watch(shared.slides, shared.year);
+    return landing('That story link is broken or incomplete. Ask for it again, or make your own below.');
+  }
+  landing();
+}
+
+window.addEventListener('hashchange', route);
+route();

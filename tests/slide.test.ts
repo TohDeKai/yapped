@@ -48,3 +48,40 @@ describe('renderSlide', () => {
     expect(el.querySelector('.title')!.textContent).toBe('<img src=x onerror=alert(1)>');
   });
 });
+
+describe('list slides', () => {
+  const vocab: Slide = {
+    ...base,
+    id: 'vocab',
+    bars: undefined,
+    body: undefined,
+    lists: [
+      { who: 'Kai', items: [{ text: 'yall', count: '42' }, { text: 'thanks', count: '7' }], emoji: { text: '😭', count: '12' } },
+      { who: 'Sam', items: [{ text: 'hahahahahahahahaha', count: '3' }] },
+    ],
+  };
+
+  it('puts each word and its count in the same row', () => {
+    const rows = renderSlide(vocab, 0, 2026).querySelectorAll('.list ol > li');
+    expect(rows).toHaveLength(3);
+    expect(rows[0].querySelector('.li-text')!.textContent).toBe('yall');
+    expect(rows[0].querySelector('.li-count')!.textContent).toBe('42');
+  });
+
+  it('shows the top emoji as an unnumbered row, outside the ranking', () => {
+    const el = renderSlide(vocab, 0, 2026);
+    expect(el.querySelector('.list ol')!.textContent).not.toContain('😭');
+    expect(el.querySelector('.list .li-emoji')!.textContent).toContain('😭');
+  });
+
+  it('shrinks a list with a long word instead of breaking the word', () => {
+    const [kai, sam] = [...renderSlide(vocab, 0, 2026).querySelectorAll<HTMLElement>('.list ol')];
+    expect(parseFloat(sam.style.fontSize)).toBeLessThan(parseFloat(kai.style.fontSize));
+  });
+
+  it('renders an unranked list without numbers', () => {
+    const el = renderSlide({ ...vocab, lists: [{ who: 'Your year', ranked: false, items: [{ text: 'messages', count: '157' }] }] }, 0, 2026);
+    expect(el.querySelector('.list ol')).toBeNull();
+    expect(el.querySelector('.list ul > li')!.textContent).toBe('157messages');
+  });
+});

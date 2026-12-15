@@ -83,8 +83,11 @@ function validSlide(v: any): v is Packed {
   }
   if (v.lists !== undefined) {
     if (!Array.isArray(v.lists) || v.lists.length > 2) return false;
-    if (!v.lists.every((l: any) => l && isStr(l.who, 80) && Array.isArray(l.items) && l.items.length <= 6 && l.items.every((i: unknown) => isStr(i, 120))))
-      return false;
+    const row = (r: any) => r && typeof r === 'object' && isStr(r.text, 120) && optStr(r.count);
+    const list = (l: any) =>
+      l && isStr(l.who, 80) && Array.isArray(l.items) && l.items.length <= 6 && l.items.every(row) &&
+      (l.ranked === undefined || typeof l.ranked === 'boolean') && (l.emoji === undefined || row(l.emoji));
+    if (!v.lists.every(list)) return false;
   }
   return true;
 }

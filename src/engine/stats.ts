@@ -36,7 +36,20 @@ export interface Slide {
   body?: string;
   bars?: Bar[];
   chart?: { kind: 'hours' | 'months'; values: number[]; highlight: number };
-  lists?: { who: string; items: string[] }[];
+  lists?: SlideList[];
+}
+
+/** One row of a list: a word or label, and its count or value, always on one line. */
+export interface ListRow {
+  text: string;
+  count?: string;
+}
+
+export interface SlideList {
+  who: string;
+  items: ListRow[];
+  ranked?: boolean; // numbered (default) or a plain list
+  emoji?: ListRow; // top emoji, shown on its own row outside the ranking
 }
 
 // ---------- shared numbers, computed once ----------
@@ -115,6 +128,8 @@ export function buildCtx(chat: Chat): Ctx {
 // ---------- formatting ----------
 
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+/** "once", "2 times", "1,200 times". */
+export const times = (n: number) => (Math.round(n) === 1 ? 'once' : `${fmt(n)} times`);
 const pct = (a: number, total: number) => Math.round((100 * a) / Math.max(total, 1));
 
 export function fmtDuration(s: number): string {
@@ -220,12 +235,12 @@ function clock(ctx: Ctx): Draft {
 
 function vocab(ctx: Ctx): Draft {
   const lists = [0, 1].map((w) => {
-    const ws = topOf(
+    const items = topOf(
       new Map([...ctx.wordsBy[w]].filter(([k]) => k.length > 1 && !STOPWORDS.has(k) && !/^\d+$/.test(k))),
       3,
-    ).map(([k]) => k);
-    const em = topOf(ctx.emojiBy[w], 1).map(([k]) => k);
-    return { who: ctx.name(w), items: [...ws, ...em] };
+    ).map(([text, n]) => ({ text, count: `${fmt(n)}×` }));
+    const [em] = topOf(ctx.emojiBy[w], 1);
+    return { who: ctx.name(w), items, ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}) };
   });
   return {
     id: 'vocab',
@@ -277,10 +292,11 @@ function finale(ctx: Ctx, picked: Slide[]): Draft {
     lists: [
       {
         who: 'Your year',
+        ranked: false,
         items: [
-          `${fmt(total)} messages`,
-          `${ctx.days.size} days talking`,
-          ...picked.filter((s) => !s.fixed && s.big).slice(0, 2).map((s) => `${s.big} · ${s.kicker}`),
+          { text: 'messages', count: fmt(total) },
+          { text: 'days talking', count: fmt(ctx.days.size) },
+          ...picked.filter((s) => !s.fixed && s.big).slice(0, 2).map((s) => ({ text: s.kicker, count: s.big! })),
         ],
       },
     ],
@@ -410,7 +426,7 @@ const laughMeter: Candidate = (ctx) => {
     id: 'laugh-meter', group: 'humour', fixed: false, score: 0.3 + sat(rate, 0.15) * 0.5 + imbalance(...n) * 0.3,
     kicker: 'The laugh-o-meter',
     big: fmt(n[0] + n[1]),
-    title: `${ctx.name(top)} laughed ${fmt(n[top])} times`,
+    title: `${ctx.name(top)} laughed ${times(n[top])}`,
     body: `Longest laugh: ${[...longest.l].length} letters, by ${ctx.name(longest.w)}. ${[...longest.l].length >= 12 ? 'Someone was not okay.' : 'Wah, so restrained.'}`,
     bars: duel(ctx, n),
   };
@@ -425,7 +441,7 @@ const dryTexter: Candidate = (ctx) => {
     id: 'dry-texter', group: 'humour', fixed: false, score: 0.2 + sat(rate, 0.08) * 0.5 + imbalance(...c) * 0.4,
     kicker: 'Dry texter award',
     big: fmt(c[top]),
-    title: `${ctx.name(top)} replied "ok" (or similar) ${fmt(c[top])} times`,
+    title: `${ctx.name(top)} replied "ok" (or similar) ${times(c[top])}`,
     body: `That's ${pct(c[top], ctx.count[top])}% of everything ${ctx.name(top)} sent. Riveting stuff.`,
     bars: duel(ctx, c),
   };
@@ -444,7 +460,7 @@ const singlish: Candidate = (ctx) => {
     id: 'singlish', group: 'humour', fixed: false, score: 0.25 + sat((c[0] + c[1]) / Math.max(ctx.text.length, 1), 0.1) * 0.6,
     kicker: 'Singlish meter',
     big: `"${fav}"`,
-    title: `You said "${fav}" ${fmt(favN)} times`,
+    title: `You said "${fav}" ${times(favN)}`,
     body: `${ctx.name(top)} is the more Singlish one, with ${fmt(c[top])} lahs, lehs and alrs.`,
     bars: duel(ctx, c),
   };
@@ -470,7 +486,7 @@ const loveCounter = counter('love', 'affection', LOVE, 4, 'Love counter', (ctx, 
   imbalance(...c) > 0.25 ? `${ctx.name(top)} says it more. ${ctx.name(1 - top)}, your move.` : 'Evenly matched. Gross. Cute. Gross.',
 ]);
 const sorryCounter = counter('sorry', 'affection', SORRY, 4, 'Apology tracker', (ctx, c, top) => [
-  `${ctx.name(top)} said sorry ${fmt(c[top])} times`,
+  `${ctx.name(top)} said sorry ${times(c[top])}`,
   `${ctx.name(1 - top)} only managed ${fmt(c[1 - top])}. Who's really in the wrong here?`,
 ]);
 const goodnight = counter('goodnight', 'affection', GOODNIGHT, 5, 'Goodnights', (ctx, c, top) => [
@@ -478,7 +494,7 @@ const goodnight = counter('goodnight', 'affection', GOODNIGHT, 5, 'Goodnights', 
   `${ctx.name(top)} tucks this chat in most nights.`,
 ]);
 const logistics = counter('logistics', 'humour', LOGISTICS, 15, 'Logistics department', (ctx, c, top) => [
-  `"Where are you?" and friends: ${fmt(c[0] + c[1])} times`,
+  `"Where are you?" and friends: ${times(c[0] + c[1])}`,
   `${ctx.name(top)} is the unofficial project manager of this friendship.`,
 ]);
 
@@ -599,7 +615,7 @@ const calls: Candidate = (ctx) => {
     kicker: 'Call log',
     big: fmtDuration(total),
     title: `${cs.length} calls, ${fmtDuration(total)} on the phone`,
-    body: `${ctx.name(top)} called ${fmt(n[top])} times. ${extra}`.trim(),
+    body: `${ctx.name(top)} called ${times(n[top])}. ${extra}`.trim(),
     bars: duel(ctx, n),
   };
 };
@@ -615,7 +631,7 @@ const hearts: Candidate = (ctx) => {
     id: 'reactions', group: 'affection', fixed: false, score: 0.2 + sat(given[0] + given[1], 40) * 0.4 + imbalance(...given) * 0.4,
     kicker: 'Reactions',
     big: fav,
-    title: `${ctx.name(top)} reacted ${fmt(given[top])} times`,
+    title: `${ctx.name(top)} reacted ${times(given[top])}`,
     body: `${ctx.name(1 - top)} gave back ${fmt(given[1 - top])}. Favourite reaction: ${fav}.`,
     bars: duel(ctx, given),
   };
@@ -654,7 +670,7 @@ const typoKing: Candidate = (ctx) => {
     id: 'typo-king', group: 'style', fixed: false, score: 0.25 + sat(fixes.length, 10) * 0.5,
     kicker: 'Typo of the year',
     big: fmt(fixes.length),
-    title: `${ctx.name(top)} corrected their own typos ${fmt(c[top])} times`,
+    title: `${ctx.name(top)} corrected their own typos ${times(c[top])}`,
     body: `Fast fingers, slow accuracy.`,
   };
 };
@@ -735,7 +751,7 @@ const signatureWord: Candidate = (ctx) => {
     const mine = ctx.wordsBy[w], theirs = ctx.wordsBy[1 - w];
     let best: [string, number, number] | null = null;
     for (const [k, n] of mine) {
-      if (n < 4 || k.length < 2 || /^\d+$/.test(k)) continue;
+      if (n < 4 || k.length < 2 || STOPWORDS.has(k) || /^\d+$/.test(k)) continue;
       const lift = (n + 1) / ((theirs.get(k) ?? 0) + 1);
       if (!best || lift > best[2]) best = [k, n, lift];
     }
@@ -746,7 +762,7 @@ const signatureWord: Candidate = (ctx) => {
     id: 'signature', group: 'humour', fixed: false, score: 0.2 + sat(Math.min(sig[0][2], sig[1][2]) - 1, 4) * 0.6,
     kicker: 'Signature words',
     title: "Words that are basically your names",
-    lists: [0, 1].map((w) => ({ who: ctx.name(w), items: [`"${sig[w]![0]}"`, `${fmt(sig[w]![1])} times`] })),
+    lists: [0, 1].map((w) => ({ who: ctx.name(w), items: [{ text: sig[w]![0], count: `${fmt(sig[w]![1])}×` }] })),
   };
 };
 
@@ -772,7 +788,7 @@ const replyThreader: Candidate = (ctx) => {
     id: 'threader', group: 'style', fixed: false, score: 0.1 + imbalance(...c) * 0.6,
     kicker: 'Swipe to reply',
     big: fmt(c[top]),
-    title: `${ctx.name(top)} quote-replied ${fmt(c[top])} times`,
+    title: `${ctx.name(top)} quote-replied ${times(c[top])}`,
     body: `Keeping the chat organised, one swipe at a time.`,
     bars: duel(ctx, c),
   };

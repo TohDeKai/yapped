@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseExport } from '../src/engine/parse';
 import { SLIDE_MASCOT } from '../src/engine/mascots';
-import { buildCtx, fmtDuration, median, pickSlides } from '../src/engine/stats';
+import { CANDIDATES, buildCtx, fmtDuration, median, pickSlides, times } from '../src/engine/stats';
+import { STOPWORDS } from '../src/engine/text';
 import { ME, THEM, busyYear, exportOf, msg } from './fixtures';
 
 const busy = () => parseExport(exportOf(busyYear()), 2026);
@@ -12,6 +13,12 @@ describe('helpers', () => {
     expect(fmtDuration(600)).toBe('10 min');
     expect(fmtDuration(3 * 3600 + 5 * 60)).toBe('3 h 5 min');
     expect(fmtDuration(5 * 86400)).toBe('5 days');
+  });
+
+  it('says "once" instead of "1 times"', () => {
+    expect(times(1)).toBe('once');
+    expect(times(2)).toBe('2 times');
+    expect(times(1200)).toBe('1,200 times');
   });
 
   it('takes the median', () => {
@@ -127,5 +134,43 @@ describe('privacy: slides never quote real messages', () => {
     const essay = pool.find((s) => s.id === 'essayist');
     expect(lor?.big).toMatch(/h|days/);
     expect(essay?.big).toMatch(/\d+ words/);
+  });
+});
+
+describe('list slides', () => {
+  it('top words: each row is a word with its count, the emoji sits on its own row', () => {
+    const { slides } = pickSlides(busy());
+    const vocab = slides.find((s) => s.id === 'vocab')!;
+    for (const l of vocab.lists!) {
+      expect(l.items.length).toBeGreaterThan(0);
+      for (const it of l.items) {
+        expect(it.text).toMatch(/^[\p{L}\p{N}]+$/u);
+        expect(it.count).toMatch(/^[\d,]+×$/);
+      }
+      if (l.emoji) expect(l.items.map((i) => i.text)).not.toContain(l.emoji.text);
+    }
+  });
+
+  it('signature words: the word and its count share one row, and it is never a filler word', () => {
+    const chat = parseExport(
+      exportOf([
+        ...Array.from({ length: 6 }, (_, i) => msg({ from: ME, at: `2026-02-0${i + 1}T10:00:00`, text: 'for the shiok' })),
+        ...Array.from({ length: 6 }, (_, i) => msg({ from: THEM, at: `2026-02-0${i + 1}T10:05:00`, text: 'and the bojio' })),
+      ]),
+      2026,
+    );
+    const ctx = buildCtx(chat);
+    const sig = CANDIDATES.map((c) => c(ctx)).find((d) => d?.id === 'signature')!;
+    expect(sig).toBeTruthy();
+    expect(sig.lists!.map((l) => l.items)).toEqual([[{ text: 'shiok', count: '6×' }], [{ text: 'bojio', count: '6×' }]]);
+    for (const l of sig.lists!) for (const it of l.items) expect(STOPWORDS.has(it.text)).toBe(false);
+  });
+
+  it('finale: the year in review is an unranked list of label and value rows', () => {
+    const { slides } = pickSlides(busy());
+    const [year] = slides.at(-1)!.lists!;
+    expect(year.ranked).toBe(false);
+    expect(year.items[0]).toEqual({ text: 'messages', count: expect.stringMatching(/^[\d,]+$/) });
+    for (const it of year.items) expect(it.count).toBeTruthy();
   });
 });

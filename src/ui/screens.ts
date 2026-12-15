@@ -83,10 +83,11 @@ function exportAnimation(): HTMLElement {
       el('div', 'fake-label', 'FORMAT'),
       el('div', 'fake-radio', el('span', 'dot-off'), 'HTML'),
       el('div', 'fake-radio on', el('span', 'dot-on'), 'Machine-readable JSON'),
+      el('div', 'fake-range', 'From: ', el('b', '', '1 Jan 2025'), ' till: present'),
       el('div', 'fake-export', 'Export'),
     ),
     icon(CURSOR, 'cur c3'),
-    caption(3, 'Untick media, pick ', 'Machine-readable JSON'),
+    caption(3, 'Untick media, pick JSON, start from ', '1 Jan 2025'),
   );
   const s4 = el(
     'div',
@@ -107,7 +108,7 @@ function exportAnimation(): HTMLElement {
   stage.setAttribute('role', 'img');
   stage.setAttribute(
     'aria-label',
-    'Animation: open your chat in Telegram Desktop, choose Export chat history from the three-dot menu, untick media and pick Machine-readable JSON, then drag result.json into Yapped',
+    'Animation: open your chat in Telegram Desktop, choose Export chat history from the three-dot menu, untick media, pick Machine-readable JSON and set the date range to start from 1 January 2025, then drag result.json into Yapped',
   );
   return el('div', 'export-anim', stage);
 }
@@ -157,6 +158,7 @@ const STEPS: [string, string, string][] = [
   ['Open your chat in ', 'Telegram Desktop', '.'],
   ['Click ⋮ at the top right, then ', 'Export chat history', '.'],
   ['Untick photos and videos. Set format to ', 'Machine-readable JSON', '.'],
+  ['Set the date range to start from ', '1 Jan 2025', ', so we can compare this year with last year.'],
   ['Open the export folder and drag ', 'result.json', ' in below.'],
 ];
 

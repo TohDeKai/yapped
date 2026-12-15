@@ -45,6 +45,12 @@ describe('landing', () => {
     expect(el.textContent).toMatch(/Machine-readable JSON/);
   });
 
+  it('asks for two years of chat, from 1 Jan 2025, in the steps and the animation', () => {
+    const el = renderLanding({ phone: false }, handlers());
+    expect(el.querySelector('.steps')!.textContent).toMatch(/1 Jan 2025/);
+    expect(el.querySelector('.fake-dialog')!.textContent).toMatch(/1 Jan 2025/);
+  });
+
   it('on a phone: explains that exporting needs a laptop and offers to send the link', () => {
     const h = handlers();
     const el = renderLanding({ phone: true }, h);

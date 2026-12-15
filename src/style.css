@@ -548,6 +548,8 @@ body.busy .drop {
 .dot-off,
 .dot-on { border-radius: 50%; }
 .dot-on { background: var(--mint); border-color: var(--mint); }
+.fake-range { font-size: 11px; color: #c9c9d6; margin-top: 4px; }
+.fake-range b { color: var(--mint); }
 .fake-radio.on { color: var(--mint); font-weight: 700; }
 
 .fake-export {

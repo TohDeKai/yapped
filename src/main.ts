@@ -12,6 +12,7 @@ import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
 import { MODE_INFO, renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from './ui/screens';
 import { startViewer } from './ui/viewer';
+import { renderAbout } from './ui/about';
 
 const app = document.getElementById('app')!;
 const siteUrl = () => SITE_URL || location.origin + location.pathname;
@@ -183,7 +184,13 @@ window.addEventListener('drop', (e) => {
   if (f && app.querySelector('.landing')) load(f);
 });
 
+function about() {
+  app.replaceChildren(renderAbout());
+  window.scrollTo(0, 0);
+}
+
 async function route() {
+  if (location.hash === '#about') return about();
   if (location.hash.startsWith('#s=')) {
     const shared = await decodeStory(location.hash);
     if (shared) return watch(shared);

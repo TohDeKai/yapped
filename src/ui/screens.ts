@@ -26,8 +26,22 @@ function button(label: string, cls: string, onClick: () => void): HTMLButtonElem
   return b;
 }
 
-function header(): HTMLElement {
-  return el('header', 'site-header', el('span', 'brand-mark', 'yapped', el('span', 'dot', '.')), el('span', 'pill', '#Yapped2026'));
+function link(text: string, href: string, cls: string): HTMLAnchorElement {
+  const a = el('a', cls, text) as HTMLAnchorElement;
+  a.href = href;
+  return a;
+}
+
+/**
+ * The site header. With `nav`, the wordmark goes home and "About" goes to the
+ * about page. Screens holding a loaded chat leave it off, so a stray click
+ * can't throw the chat away.
+ */
+export function header(nav = false): HTMLElement {
+  const mark = el(nav ? 'a' : 'span', 'brand-mark', 'yapped', el('span', 'dot', '.'));
+  if (nav) (mark as HTMLAnchorElement).href = '#';
+  const pill = el('span', 'pill', '#Yapped2026');
+  return el('header', 'site-header', mark, nav ? el('nav', 'site-nav', link('About', '#about', 'nav-link'), pill) : pill);
 }
 
 function privacyLine(text: string): HTMLElement {
@@ -186,6 +200,7 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
         ? 'Runs in your browser. Your chat never leaves this phone.'
         : 'Runs in your browser. Your chat never leaves this computer.',
     ),
+    link('Open source, nothing saved. Don’t take our word for it →', '#about', 'about-link'),
   );
 
   let panel: HTMLElement;
@@ -224,7 +239,7 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
     );
   }
 
-  return el('div', `landing${state.phone ? ' is-phone' : ''}`, header(), el('main', 'landing-main', hero, panel));
+  return el('div', `landing${state.phone ? ' is-phone' : ''}`, header(true), el('main', 'landing-main', hero, panel));
 }
 
 // ---------- pick a mode ----------

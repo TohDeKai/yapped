@@ -19,7 +19,14 @@ export type Mascot =
   | 'magnet'
   | 'ice'
   | 'stonks'
-  | 'crash';
+  | 'crash'
+  | 'jiangshi'
+  | 'micdrop'
+  | 'mrt'
+  | 'chick'
+  | 'ondeh'
+  | 'selfie'
+  | 'trophy';
 
 export type Theme = 'mint' | 'blue' | 'pink' | 'kaya' | 'chilli' | 'purple' | 'midnight';
 
@@ -42,6 +49,13 @@ export const MASCOT_THEME: Record<Mascot, Theme> = {
   ice: 'midnight',
   stonks: 'midnight',
   crash: 'kaya',
+  jiangshi: 'pink',
+  micdrop: 'mint',
+  mrt: 'kaya',
+  chick: 'blue',
+  ondeh: 'pink',
+  selfie: 'mint',
+  trophy: 'purple',
 };
 
 export const SLIDE_MASCOT: Record<string, Mascot> = {
@@ -80,26 +94,26 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'who-drifted': 'crash',
   'day-one': 'calendar',
   simp: 'chilli',
-  'convo-killer': 'ghost',
+  'convo-killer': 'micdrop',
   'seen-zoned': 'sloth',
   'ghost-month': 'ghost',
   'one-sided-gn': 'owl',
   'fake-goodnight': 'owl',
-  reaching: 'sloth',
-  makan: 'prata',
+  reaching: 'mrt',
+  makan: 'chick',
   '3am-essay': 'book',
-  birthday: 'calendar',
-  'me-me-me': 'chilli',
-  necromancer: 'ghost',
-  'meme-lord': 'durian',
+  birthday: 'ondeh',
+  'me-me-me': 'selfie',
+  necromancer: 'jiangshi',
+  'meme-lord': 'trophy',
   'g-intro': 'yappy',
   'g-yappers': 'yappy',
   'g-vocab': 'book',
   'g-finale': 'yappy',
   'g-lurker': 'ghost',
   'g-reviver': 'tick',
-  'g-killer': 'ghost',
-  'g-main-character': 'chilli',
+  'g-killer': 'micdrop',
+  'g-main-character': 'selfie',
   'g-ignored': 'sloth',
   'g-duo': 'prata',
   'g-hype': 'prata',
@@ -121,8 +135,8 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'g-what-changed': 'stonks',
   'g-mia': 'crash',
   'g-rising': 'stonks',
-  'g-late': 'sloth',
+  'g-late': 'mrt',
   'g-tagged': 'magnet',
-  'g-fame': 'tick',
-  'g-necromancer': 'ghost',
+  'g-fame': 'trophy',
+  'g-necromancer': 'jiangshi',
 };

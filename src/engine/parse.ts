@@ -205,7 +205,8 @@ export interface GroupChat {
 }
 
 /** Bots send inline buttons; people only do via an inline bot (via_bot). Bot names usually end in "bot". */
-const BOT_NAME = /bot$/i;
+// "bot" counts only when it stands out: "Rose Bot", "rose_bot", "QuizBot", "Bot". Not "Talbot".
+const isBotName = (name: string) => /(?:^|[\s_.\-])bot$/i.test(name) || /[a-z0-9]Bot$/.test(name);
 
 export const isGroup = (c: Chat | GroupChat): c is GroupChat => 'kind' in c && c.kind === 'group';
 
@@ -272,7 +273,7 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
     leaves,
     titleChanges,
     pins,
-    bots: order.map((i) => ranked[i][1].buttons || BOT_NAME.test(ranked[i][1].name.trim())),
+    bots: order.map((i) => ranked[i][1].buttons || isBotName(ranked[i][1].name.trim())),
   };
 }
 

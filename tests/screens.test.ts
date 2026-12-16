@@ -104,11 +104,22 @@ describe('member picker (groups)', () => {
 
   it('lists up to 12 people to pick from, as text, leaving out likely bots', () => {
     const el = renderMemberPicker(opts());
-    const people = [...el.querySelectorAll('button.member')];
+    const people = [...el.querySelectorAll('button.member')].filter((b) => !(b as HTMLElement).hidden);
     expect(people).toHaveLength(12);
     expect(people[0].textContent).toBe('<b>Kai</b>');
     expect(el.querySelector('button.member b')).toBeNull();
     expect(people.map((b) => b.textContent)).not.toContain('Rose Bot');
+  });
+
+  it('brings an unticked bot back as someone you can pick, and hides anyone you tick', () => {
+    const el = renderMemberPicker(opts());
+    const names = () => [...el.querySelectorAll('button.member')].filter((b) => !(b as HTMLElement).hidden).map((b) => b.textContent);
+    const find = (name: string) => boxes(el).find((x) => x.closest('label')!.textContent === name)!;
+    expect(names()).not.toContain('Rose Bot');
+    find('Rose Bot').click();
+    expect(names()).toContain('Rose Bot');
+    find('Member 5').click();
+    expect(names()).not.toContain('Member 5');
   });
 
   it('lists members to leave out, with likely bots already ticked', () => {
@@ -121,7 +132,7 @@ describe('member picker (groups)', () => {
   it('reports who you are and who to leave out', () => {
     const onPick = vi.fn();
     const el = renderMemberPicker(opts(onPick));
-    (el.querySelectorAll('button.member')[2] as HTMLButtonElement).click();
+    (el.querySelector('button.member[data-who="2"]') as HTMLButtonElement).click();
     expect(onPick).toHaveBeenLastCalledWith(2, [3]);
     skip(el).click();
     expect(onPick).toHaveBeenLastCalledWith(undefined, [3]);
@@ -141,7 +152,7 @@ describe('member picker (groups)', () => {
     const onPick = vi.fn();
     const el = renderMemberPicker(opts(onPick));
     boxes(el).find((x) => x.closest('label')!.textContent === 'Member 2')!.click();
-    (el.querySelectorAll('button.member')[2] as HTMLButtonElement).click();
+    (el.querySelector('button.member[data-who="2"]') as HTMLButtonElement).click();
     expect(onPick).toHaveBeenLastCalledWith(2, [3]);
   });
 });

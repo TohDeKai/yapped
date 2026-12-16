@@ -281,18 +281,37 @@ export interface MemberPickerOptions {
 
 export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
   const idx = o.members.map((_, i) => i);
-  const people = idx.filter((i) => !o.bots[i]).slice(0, MAX_MEMBERS_SHOWN);
+  const flagged = idx.filter((i) => o.bots[i]);
   // Everyone flagged as a bot, then the most active people, each once.
-  const listed = [...new Set([...idx.filter((i) => o.bots[i]), ...idx.slice(0, MAX_MEMBERS_SHOWN)])];
+  const listed = [...new Set([...flagged, ...idx.slice(0, MAX_MEMBERS_SHOWN)])];
   const checks = new Map<number, HTMLInputElement>();
+  const leaveOut = (me?: number) => listed.filter((i) => checks.get(i)!.checked && i !== me);
+
+  // "You" options follow the ticks: the most active people who aren't ticked, up to 12.
+  const candidates = [...new Set([...idx.slice(0, MAX_MEMBERS_SHOWN + flagged.length), ...flagged])].sort((a, b) => a - b);
+  const people = candidates.map((i) => {
+    const b = button(o.members[i], 'member', () => o.onPick(i, leaveOut(i)));
+    b.dataset.who = String(i);
+    return b;
+  });
+  const refresh = () => {
+    let shown = 0;
+    candidates.forEach((i, k) => {
+      const show = !checks.get(i)?.checked && shown < MAX_MEMBERS_SHOWN;
+      people[k].hidden = !show;
+      if (show) shown++;
+    });
+  };
+
   const rows = listed.map((i) => {
     const box = el('input') as HTMLInputElement;
     box.type = 'checkbox';
     box.checked = o.bots[i];
+    box.addEventListener('click', refresh); // fires after the tick flips, for mouse and keyboard
     checks.set(i, box);
     return el('label', `leave-out${o.bots[i] ? ' is-bot' : ''}`, box, el('span', '', o.members[i]));
   });
-  const leaveOut = (me?: number) => listed.filter((i) => checks.get(i)!.checked && i !== me);
+  refresh();
   return el(
     'div',
     'mode-picker member-picker',
@@ -303,13 +322,13 @@ export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
       el('div', 'eyebrow', `${o.title.toUpperCase()} · ${o.year}`),
       el('h1', 'mode-title', 'Which one is you?'),
       el('p', 'hero-sub', 'Optional. We’ll mark you on the leaderboards and add a slide about your year in the group.'),
-      el('div', 'members', ...people.map((i) => button(o.members[i], 'member', () => o.onPick(i, leaveOut(i))))),
+      el('div', 'members', ...people),
       button('Skip, just show the group', 'link-btn', () => o.onPick(undefined, leaveOut())),
       el(
         'section',
         'leave-outs',
         el('h2', 'leave-title', 'Leave out bots'),
-        el('p', 'muted', 'We ticked the ones that look like bots. Ticked members are left out of every slide.'),
+        el('p', 'muted', 'We ticked the ones that look like bots. Untick anyone who isn’t. Ticked members are left out of every slide.'),
         el('div', 'leave-list', ...rows),
       ),
     ),

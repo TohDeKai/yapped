@@ -5,7 +5,7 @@ import type { GroupChat, Msg } from './parse';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot } from './mascots';
 import {
   HOUR, LOGISTICS, MONTHS, NEW_CONVO_GAP,
-  bump, choose, clock, fmt, fmtDay, fmtDuration, pct, sat, secs, spreadThemes, sum, times, topOf,
+  DEFAULT_STORIES, FIXED_STORIES, bump, choose, clock, layout, fmt, fmtDay, fmtDuration, pct, sat, secs, spreadThemes, sum, times, topOf,
   type Bar, type Draft, type Mode, type Slide, type Tone, type Wrapped,
 } from './stats';
 import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words } from './text';
@@ -665,8 +665,8 @@ function dress(ctx: GroupCtx, d: GDraft): Slide {
   return { ...d, mascot, theme: MASCOT_THEME[mascot], ...(tone ? { tone } : {}) };
 }
 
-/** 5 fixed group slides + 5 stories for the mode. `me` adds "your year" when set. */
-export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: number, variable = 5): Wrapped {
+/** 5 fixed group slides + `variable` stories for the mode. `me` adds "your year" when set. */
+export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: number, variable = DEFAULT_STORIES - FIXED_STORIES): Wrapped {
   const ctx = buildGroupCtx(chat, mode, me);
   const fits = (t: Tone) => mode === 'mix' || t === 'both' || t === mode;
   const pool = GROUP_CANDIDATES.map((c) => c(ctx))
@@ -674,15 +674,15 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
   const v = choose(pool, mode, ['g-you', 'g-yoy'], variable);
-  const slides = [
-    dress(ctx, intro(ctx)),
-    dress(ctx, yappers(ctx)),
-    ...v.slice(0, 2),
-    dress(ctx, clock(ctx, 'When the group texts')),
-    ...v.slice(2, 4),
-    dress(ctx, vocab(ctx)),
-    ...v.slice(4),
-    dress(ctx, finale(ctx, v)),
-  ];
+  const slides = layout(
+    {
+      intro: dress(ctx, intro(ctx)),
+      yapper: dress(ctx, yappers(ctx)),
+      clock: dress(ctx, clock(ctx, 'When the group texts')),
+      vocab: dress(ctx, vocab(ctx)),
+      finale: dress(ctx, finale(ctx, v)),
+    },
+    v,
+  );
   return { mode, slides: spreadThemes(slides), pool };
 }

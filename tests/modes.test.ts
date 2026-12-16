@@ -123,7 +123,7 @@ describe('closeness (year over year)', () => {
     const d = yoyOf(twoYears(10, 4))!;
     expect(d.kicker).toBe('2025 vs 2026 · closeness');
     expect(d.big).toBe('-24%'); // messages −60% (counts double), the rest flat
-    expect(d.body).toBe('600 messages this year, vs 1,500 by the same day in 2025.');
+    expect(d.body).toBe('600 messages vs 1,500 by this day in 2025.');
   });
 
   it('graphs messages a day by month, last year against this year', () => {
@@ -249,7 +249,7 @@ describe('new stories', () => {
       const day = `2026-03-${String(d).padStart(2, '0')}`;
       raw.push(msg({ from: ME, at: `${day}T10:00:00` }), msg({ from: THEM, at: `${day}T10:01:00` }));
     }
-    expect(pool(raw).get('convo-killer')!.title).toMatch(/^Sam ended/);
+    expect(pool(raw).get('convo-killer')!.title).toBe('of your chats ended on Sam');
   });
 
   it('seen-zoned: questions that never got an answer within 12 hours', () => {
@@ -272,7 +272,7 @@ describe('new stories', () => {
       raw.push(msg({ from: THEM, at: `${day}T20:00:00`, text: 'eat already?' }));
       raw.push(msg({ from: ME, at: `${day}T23:00:00`, text: 'gn' }));
     }
-    expect(pool(raw).get('one-sided-gn')!.title).toMatch(/^Kai said goodnight 6 times/);
+    expect(pool(raw).get('one-sided-gn')!.big).toBe('6');
   });
 
   it('goodnights: a long run of nights shows up in the body', () => {

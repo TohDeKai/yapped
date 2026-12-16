@@ -116,8 +116,9 @@ describe('group stories', () => {
       ]),
       2026,
     );
-    expect(pool(g, 'roast').get('g-renamed')!.title).toBe('Renamed 3 times this year');
-    expect(pool(g, 'roast').get('g-comings')!.title).toBe('2 people left this year');
+    expect(pool(g, 'roast').get('g-renamed')!.big).toBe('3');
+    const c = pool(g, 'roast').get('g-comings')!;
+    expect([c.big, c.title]).toEqual(['2', 'people left this year']);
   });
 
   it('finds the duo who talk to each other most', () => {
@@ -132,7 +133,7 @@ describe('group stories', () => {
           }),
         );
     const duo = pool(parseGroupExport(groupOf(raw), 2026), 'roast').get('g-duo')!;
-    expect(duo.title).toMatch(/^(Ben and Zed|Zed and Ben): get a room/);
+    expect(duo.title).toMatch(/^(Ben and Zed|Zed and Ben): get a DM$/);
   });
 
   it('year over year: "RIP" when the group went quiet, and it is always in the deck', () => {
@@ -167,8 +168,8 @@ describe('group stories', () => {
     const y26 = groupYear(2026, 150).map((m: any) => (m.from === 'Sam' ? { ...m, from: ZED.name, from_id: ZED.id } : m));
     y26.push(msg({ from: THEM, at: '2026-05-01T10:00:00' }));
     const g = parseGroupExport(groupOf([...y25, ...y26]), 2026);
-    expect(pool(g, 'roast').get('g-mia')!.title).toMatch(/^Sam went from \d+% of the chat to \d+%$/);
-    expect(pool(g, 'nice').get('g-rising')!.title).toMatch(/^Zed went from \d+% to \d+%$/);
+    expect(pool(g, 'roast').get('g-mia')!.title).toBe('Sam went quiet this year');
+    expect(pool(g, 'nice').get('g-rising')!.body).toMatch(/^From \d+% of the chat to \d+%\.$/);
   });
 });
 

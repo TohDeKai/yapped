@@ -283,7 +283,7 @@ const lurker: GCandidate = (ctx) => {
     kicker: 'The lurker',
     big: fmt(ctx.count[low]),
     title: ctx.roast ? `${ctx.name(low)}, are you even in this group?` : `${ctx.name(low)} is the quiet one`,
-    body: `Only ${fmt(ctx.count[low])} message${ctx.count[low] === 1 ? '' : 's'} all year, ${(share * 100).toFixed(1)}% of the chat.`,
+    body: `Just ${(share * 100).toFixed(1)}% of the chat, all year.`,
   };
 };
 
@@ -297,7 +297,7 @@ const reviver: GCandidate = (ctx) => {
     score: 0.25 + lead(ctx.starts) * 0.6,
     kicker: 'Chat reviver',
     big: fmt(ctx.starts[t]),
-    title: `${ctx.name(t)} brought the chat back from the dead ${times(ctx.starts[t])}`,
+    title: `times ${ctx.name(t)} revived a dead chat`,
     body: 'Someone has to start it.',
     bars: board(ctx, ctx.starts),
   };
@@ -313,7 +313,7 @@ const killer: GCandidate = (ctx) => {
     score: 0.25 + lead(ctx.enders) * 0.6,
     kicker: 'Conversation killer',
     big: fmt(ctx.enders[t]),
-    title: `${ctx.name(t)}'s messages ended ${fmt(ctx.enders[t])} conversations`,
+    title: `conversations died on ${ctx.name(t)}'s message`,
     body: 'Then, silence.',
     bars: board(ctx, ctx.enders),
   };
@@ -361,7 +361,7 @@ const ignored: GCandidate = (ctx) => {
     score: 0.2 + sat(rate[t], 30) * 0.6,
     kicker: 'Left on read',
     big: `${rate[t]}%`,
-    title: `${ctx.name(t)} gets ignored ${rate[t]}% of the time`,
+    title: `of ${ctx.name(t)}'s messages get left on read`,
     body: 'No reply for 2 hours or more. Tough crowd.',
     bars: board(ctx, rate, (x) => `${x}%`),
   };
@@ -390,10 +390,8 @@ const duo: GCandidate = (ctx) => {
     score: 0.25 + sat(share * (ctx.n - 1), 2) * 0.6,
     kicker: 'The duo',
     big: fmt(best[1]),
-    title: ctx.roast
-      ? `${ctx.name(a)} and ${ctx.name(b)}: get a room (or a DM)`
-      : `${ctx.name(a)} and ${ctx.name(b)}: the duo inside the group`,
-    body: `${fmt(best[1])} back-and-forths between the two of them.`,
+    title: ctx.roast ? `${ctx.name(a)} and ${ctx.name(b)}: get a DM` : `${ctx.name(a)} and ${ctx.name(b)}: the duo inside the group`,
+    body: 'Back-and-forths, just between the two of them.',
   };
 };
 
@@ -409,7 +407,7 @@ const hype: GCandidate = (ctx) => {
     score: 0.2 + sat(sum(c), 60) * 0.3 + lead(c) * 0.4,
     kicker: 'Hype person',
     big: fmt(c[t]),
-    title: `${ctx.name(t)} reacted to ${fmt(c[t])} messages`,
+    title: `messages ${ctx.name(t)} reacted to`,
     body: 'Every group needs a cheerleader.',
     bars: board(ctx, c),
   };
@@ -426,8 +424,8 @@ const laughs: GCandidate = (ctx) => {
     fixed: false,
     score: 0.2 + sat(sum(c) / Math.max(ctx.text.length, 1), 0.15) * 0.4 + lead(c) * 0.3,
     kicker: 'The laugh-o-meter',
-    big: fmt(sum(c)),
-    title: `${ctx.name(t)} laughed ${times(c[t])}`,
+    big: fmt(c[t]),
+    title: `times ${ctx.name(t)} laughed this year`,
     body: 'The easiest audience in the group.',
     bars: board(ctx, c),
   };
@@ -444,14 +442,14 @@ const night: GCandidate = (ctx) => {
     score: 0.2 + sat(sum(c) / ctx.msgs.length, 0.1) * 0.6,
     kicker: 'After midnight',
     big: fmt(sum(c)),
-    title: `${fmt(sum(c))} messages between midnight and 5am`,
-    body: ctx.roast ? `${ctx.name(t)} is the main culprit. Go to sleep, all of you.` : `${ctx.name(t)} keeps the night shift company.`,
+    title: 'messages between midnight and 5am',
+    body: ctx.roast ? `${ctx.name(t)} is the main culprit. Sleep, all of you.` : `${ctx.name(t)} keeps the night shift company.`,
     bars: board(ctx, c),
   };
 };
 
 const media =
-  (id: string, kicker: string, pred: (m: Msg) => boolean, min: number, line: (who: string, n: number) => string): GCandidate =>
+  (id: string, kicker: string, pred: (m: Msg) => boolean, min: number, line: (who: string) => string): GCandidate =>
   (ctx) => {
     const c = perMember(ctx, pred);
     if (sum(c) < min) return null;
@@ -462,8 +460,8 @@ const media =
       fixed: false,
       score: 0.2 + sat(sum(c) / ctx.msgs.length, 0.06) * 0.4 + lead(c) * 0.3,
       kicker,
-      big: fmt(sum(c)),
-      title: line(ctx.name(t), c[t]),
+      big: fmt(c[t]),
+      title: line(ctx.name(t)),
       bars: board(ctx, c),
     };
   };
@@ -472,14 +470,14 @@ const stickers = media(
   'Sticker king',
   (m) => m.kind === 'sticker',
   10,
-  (w, n) => `${w} sent ${fmt(n)} stickers`,
+  (w) => `stickers from ${w}`,
 );
 const voice = media(
   'g-voice',
   'Voice note uncle',
   (m) => m.kind === 'voice',
   5,
-  (w, n) => `${w} sent ${fmt(n)} voice notes. Podcast when?`,
+  (w) => `voice notes from ${w}. Podcast when?`,
 );
 
 const singlish: GCandidate = (ctx) => {
@@ -526,7 +524,7 @@ const pottymouth: GCandidate = (ctx) => {
     kicker: 'Pottymouth of the group',
     big: `"${censor(word)}"`,
     title: `${ctx.name(t)} swore ${times(c[t])}`,
-    body: `The group said "${censor(word)}" ${times(n)}. ` + (ctx.roast ? 'This chat needs a swear jar.' : 'Very expressive bunch.'),
+    body: `The group said "${censor(word)}" ${times(n)}. ` + (ctx.roast ? 'Swear jar, anyone?' : 'Very expressive bunch.'),
     bars: board(ctx, c),
   };
 };
@@ -541,7 +539,7 @@ const planning: GCandidate = (ctx) => {
     score: 0.2 + sat(n / Math.max(ctx.text.length, 1), 0.2) * 0.6,
     kicker: 'Planning committee',
     big: fmt(n),
-    title: `${fmt(n)} "when are we meeting"s`,
+    title: '"when are we meeting"s',
     body: 'Results: unclear.',
   };
 };
@@ -557,7 +555,7 @@ const calls: GCandidate = (ctx) => {
     score: 0.2 + sat(total / HOUR, 5) * 0.6,
     kicker: 'Voice chats',
     big: fmtDuration(total),
-    title: `${cs.length === 1 ? 'One voice chat' : `${cs.length} voice chats`}, ${fmtDuration(total)} in total`,
+    title: cs.length === 1 ? 'in one voice chat' : `over ${cs.length} voice chats`,
     body: 'Like a podcast, but nobody prepared.',
   };
 };
@@ -572,7 +570,7 @@ const renamed: GCandidate = (ctx) => {
     score: 0.25 + sat(n, 6) * 0.6,
     kicker: 'Identity crisis',
     big: fmt(n),
-    title: `Renamed ${times(n)} this year`,
+    title: n === 1 ? 'rename this year' : 'renames this year',
     body: ctx.roast ? 'Commit to a name, please.' : 'Still finding yourselves.',
   };
 };
@@ -588,7 +586,7 @@ const comings: GCandidate = (ctx) => {
       score: 0.3 + sat(leaves, 3) * 0.5,
       kicker: 'Comings and goings',
       big: fmt(leaves),
-      title: leaves === 1 ? 'Someone left this year' : `${fmt(leaves)} people left this year`,
+      title: leaves === 1 ? 'person left this year' : 'people left this year',
       body: "We don't talk about it.",
     };
   }
@@ -600,7 +598,7 @@ const comings: GCandidate = (ctx) => {
     score: 0.25 + sat(joins, 3) * 0.5,
     kicker: 'New faces',
     big: fmt(joins),
-    title: joins === 1 ? 'One new face this year' : `${fmt(joins)} new faces this year`,
+    title: joins === 1 ? 'new face this year' : 'new faces this year',
     body: 'Welcome to the chaos.',
   };
 };
@@ -712,7 +710,7 @@ const yoy: GCandidate = (ctx) => {
     kicker: `${year - 1} vs ${year} · closeness`,
     big: `${c.score >= 0 ? '+' : ''}${Math.round(c.score * 100)}%`,
     title: ctx.roast ? tier.roast : tier.nice,
-    body: `${fmt(ctx.msgs.length)} messages this year, vs ${fmt(ctx.prev.length)} by the same day in ${year - 1}.`,
+    body: `${fmt(ctx.msgs.length)} messages vs ${fmt(ctx.prev.length)} by this day in ${year - 1}.`,
     chart: trendChart(ctx.prev, ctx.msgs),
   };
 };
@@ -761,7 +759,7 @@ const mia: GCandidate = (ctx) => {
     score: 0.3 + sat(drop[w], 20) * 0.6,
     kicker: 'Who went MIA',
     big: `${then[w]}% → ${now[w]}%`,
-    title: `${ctx.name(w)} went from ${then[w]}% of the chat to ${now[w]}%`,
+    title: `${ctx.name(w)} went quiet this year`,
     body: 'Last seen: recently. Last typed: not so much.',
     bars: yearBars(ctx, then[w], now[w]),
   };
@@ -781,8 +779,8 @@ const rising: GCandidate = (ctx) => {
     score: 0.3 + sat(gain[w], 20) * 0.6,
     kicker: 'Rising star',
     big: `+${gain[w]} pts`,
-    title: `${ctx.name(w)} went from ${then[w]}% to ${now[w]}%`,
-    body: 'Found their voice this year.',
+    title: `${ctx.name(w)} found their voice`,
+    body: `From ${then[w]}% of the chat to ${now[w]}%.`,
     bars: yearBars(ctx, then[w], now[w]),
   };
 };

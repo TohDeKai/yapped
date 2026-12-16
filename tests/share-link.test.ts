@@ -9,6 +9,14 @@ import { busyYear, exportOf, groupOf, groupYear } from './fixtures';
 const story = () => ({ year: 2026, slides: pickSlides(parseExport(exportOf(busyYear()), 2026)).slides });
 
 describe('story links (watch on your phone)', () => {
+  it('carries a 20-story deck', async () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const slides = pickSlides(chat, 'mix', 15).slides;
+    expect(slides).toHaveLength(20);
+    const back = await decodeStory(await encodeStory({ year: 2026, slides }));
+    expect(back!.slides).toHaveLength(20);
+  });
+
   it('round-trips the slides through the link', async () => {
     const s = story();
     const back = await decodeStory(await encodeStory(s));

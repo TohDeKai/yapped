@@ -5,7 +5,7 @@ import '@fontsource/space-grotesk/700.css';
 import './style.css';
 import { ExportError, isGroup, parseAnyExport, type Chat, type GroupChat } from './engine/parse';
 import { pickGroupSlides } from './engine/group';
-import { pickSlides, type Mode, type Slide } from './engine/stats';
+import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
 import { SITE_URL, WRAP_YEAR } from './config';
 import { decodeStory, storyUrl, type SharedStory } from './share-link';
 import { isPhone, qrSvg, sendLink } from './links';
@@ -71,16 +71,26 @@ async function load(file: File) {
 
 function pickMode(chat: Chat | GroupChat, me?: number) {
   const who = isGroup(chat) ? chat.title : `${chat.people[0]} and ${chat.people[1]}`;
-  app.replaceChildren(renderModePicker({ who, year: chat.year, onPick: (mode) => begin(chat, mode, me) }));
+  app.replaceChildren(renderModePicker({ who, year: chat.year, available: available(chat, me), onPick: (mode, count) => begin(chat, mode, count, me) }));
   window.scrollTo(0, 0);
 }
 
 /** The other version(s) offered at the end of each mode. */
 const FLIPS: Record<Mode, Mode[]> = { nice: ['roast'], roast: ['nice'], mix: ['nice', 'roast'] };
 
-async function begin(chat: Chat | GroupChat, mode: Mode, me?: number) {
+/** The longest deck this chat can fill in any mode, up to the slider's max. */
+function available(chat: Chat | GroupChat, me?: number): number {
+  const most = MAX_STORIES - FIXED_STORIES;
+  const lengths = (['nice', 'roast', 'mix'] as Mode[]).map(
+    (m) => (isGroup(chat) ? pickGroupSlides(chat, m, me, most) : pickSlides(chat, m, most)).slides.length,
+  );
+  return Math.max(...lengths);
+}
+
+async function begin(chat: Chat | GroupChat, mode: Mode, count: number, me?: number) {
   try {
-    const deck = (m: Mode) => (isGroup(chat) ? pickGroupSlides(chat, m, me) : pickSlides(chat, m)).slides;
+    const variable = count - FIXED_STORIES;
+    const deck = (m: Mode) => (isGroup(chat) ? pickGroupSlides(chat, m, me, variable) : pickSlides(chat, m, variable)).slides;
     const story: SharedStory = {
       year: chat.year,
       mode,

@@ -5,13 +5,13 @@
 // Anyone can craft a link, so decoding validates every field before use.
 
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
-import type { Mode, Slide } from './engine/stats';
+import { MAX_STORIES, type Mode, type Slide } from './engine/stats';
 
 const VERSION = 'v1';
 const PREFIX = `s=${VERSION}.`;
 const THEMES = new Set<Theme>(['mint', 'blue', 'pink', 'kaya', 'chilli', 'purple', 'midnight']);
 const MASCOTS = new Set(Object.keys(MASCOT_THEME) as Mascot[]);
-const MAX_SLIDES = 12;
+const MAX_SLIDES = MAX_STORIES;
 const MAX_TEXT = 300;
 
 const MODES: Mode[] = ['nice', 'roast', 'mix'];

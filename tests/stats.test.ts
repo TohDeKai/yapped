@@ -78,14 +78,17 @@ describe('pickSlides', () => {
     const { slides } = pickSlides(busy());
     for (const s of slides) {
       if (s.id === 'clock') expect(['owl', 'kopi']).toContain(s.mascot);
-      else if (s.id === 'yoy') continue; // the mascot follows the verdict
+      else if (s.id === 'yoy')
+        continue; // the mascot follows the verdict
       else expect(s.mascot).toBe(SLIDE_MASCOT[s.id]);
     }
   });
 
   it('uses the owl for a night-time chat', () => {
     const night = [
-      ...Array.from({ length: 20 }, (_, i) => msg({ from: i % 2 ? ME : THEM, at: `2026-05-0${1 + (i % 5)}T02:${String(10 + i).padStart(2, '0')}:00` })),
+      ...Array.from({ length: 20 }, (_, i) =>
+        msg({ from: i % 2 ? ME : THEM, at: `2026-05-0${1 + (i % 5)}T02:${String(10 + i).padStart(2, '0')}:00` }),
+      ),
     ];
     const clock = pickSlides(parseExport(exportOf(night), 2026)).slides.find((s) => s.id === 'clock')!;
     expect(clock.mascot).toBe('owl');

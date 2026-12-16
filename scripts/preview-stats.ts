@@ -14,13 +14,16 @@ const chat = parseAnyExport(JSON.parse(readFileSync(file, 'utf8')), 2026);
 const mode = (process.argv[3] ?? 'nice') as Mode;
 const me = process.argv[4] ? Number(process.argv[4]) : undefined;
 const { slides, pool } = isGroup(chat) ? pickGroupSlides(chat, mode, me) : pickSlides(chat, mode);
-console.log(`${isGroup(chat) ? `${chat.title} (${chat.members.length} people)` : chat.people.join(' × ')} · ${chat.year} · ${mode} · ${chat.msgs.length} messages, ${chat.calls.length} calls\n`);
+console.log(
+  `${isGroup(chat) ? `${chat.title} (${chat.members.length} people)` : chat.people.join(' × ')} · ${chat.year} · ${mode} · ${chat.msgs.length} messages, ${chat.calls.length} calls\n`,
+);
 slides.forEach((s, i) => {
   console.log(`${String(i + 1).padStart(2)}. [${s.fixed ? 'fixed' : s.score.toFixed(2)}] ${s.kicker}`);
   if (s.big) console.log(`      ${s.big}`);
   console.log(`      ${s.title}   [${s.mascot}, ${s.theme}]`);
   if (s.body) console.log(`      ${s.body}`);
   for (const b of s.bars ?? []) console.log(`      ${b.label}: ${b.display}`);
-  for (const l of s.lists ?? []) console.log(`      ${l.who}: ${l.items.map((i) => (i.count ? `${i.text} ${i.count}` : i.text)).join(', ')}`);
+  for (const l of s.lists ?? [])
+    console.log(`      ${l.who}: ${l.items.map((i) => (i.count ? `${i.text} ${i.count}` : i.text)).join(', ')}`);
 });
 console.log(`\nPool (${pool.length} with enough data): ${pool.map((s) => `${s.id} ${s.score.toFixed(2)}`).join(', ')}`);

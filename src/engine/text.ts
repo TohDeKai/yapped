@@ -8,14 +8,16 @@ export function emojisIn(text: string): string[] {
 }
 
 export function words(text: string): string[] {
-  return (text.toLowerCase().replace(/[’']/g, '').match(/[\p{L}\p{N}]+/gu) ?? []).filter(
-    (w) => w.length > 0,
-  );
+  return (
+    text
+      .toLowerCase()
+      .replace(/[’']/g, '')
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).filter((w) => w.length > 0);
 }
 
 // HAHA, HAHAHS, GAHAHAHA, HAHAH, hehe, LOL, lmao, wkwk...
-const LAUGH_TOKEN =
-  /^(?:[gb]?a?(?:h+a+){2,}[hsa]*|a?(?:h+a+)h+s?|(?:h+e+){2,}h*|l+o+l+[sz]?|lm+f?a+o+|rofl|wk(?:wk)+|xd+|kek+)$/i;
+const LAUGH_TOKEN = /^(?:[gb]?a?(?:h+a+){2,}[hsa]*|a?(?:h+a+)h+s?|(?:h+e+){2,}h*|l+o+l+[sz]?|lm+f?a+o+|rofl|wk(?:wk)+|xd+|kek+)$/i;
 const LAUGH_EMOJI = /[😂🤣😆😹]/u;
 
 /** Laughs in a message, as their raw tokens (so we can measure laugh length). */
@@ -31,9 +33,35 @@ export function isLaughOnly(text: string): boolean {
 }
 
 export const SINGLISH = new Set([
-  'lah', 'la', 'leh', 'lor', 'liao', 'alr', 'sia', 'siao', 'meh', 'hor', 'mah', 'ah', 'uh', 'bah',
-  'walao', 'wah', 'shiok', 'paiseh', 'jialat', 'oso', 'cmi', 'sian', 'kiasu', 'kena', 'abit',
-  'den', 'onz', 'bojio', 'gg',
+  'lah',
+  'la',
+  'leh',
+  'lor',
+  'liao',
+  'alr',
+  'sia',
+  'siao',
+  'meh',
+  'hor',
+  'mah',
+  'ah',
+  'uh',
+  'bah',
+  'walao',
+  'wah',
+  'shiok',
+  'paiseh',
+  'jialat',
+  'oso',
+  'cmi',
+  'sian',
+  'kiasu',
+  'kena',
+  'abit',
+  'den',
+  'onz',
+  'bojio',
+  'gg',
 ]);
 
 // Swear words, English plus Singlish/Hokkien. Each pattern maps spelling
@@ -55,7 +83,11 @@ const SWEARS: [RegExp, string][] = [
 export function swearsIn(text: string): string[] {
   const out: string[] = [];
   for (const w of words(text)) {
-    for (const [re, root] of SWEARS) if (re.test(w)) { out.push(root || w); break; }
+    for (const [re, root] of SWEARS)
+      if (re.test(w)) {
+        out.push(root || w);
+        break;
+      }
   }
   return out;
 }
@@ -67,8 +99,32 @@ export function censor(word: string): string {
 }
 
 export const DRY_REPLIES = new Set([
-  'ok', 'okay', 'k', 'kk', 'okie', 'oki', 'okk', 'okkk', 'okok', 'ya', 'yaa', 'ye', 'yea', 'yeah',
-  'nice', 'ic', 'oh', 'o', 'hmm', 'mhm', 'cool', 'sure', 'noted', 'ok g', 'ok la', 'okay la',
+  'ok',
+  'okay',
+  'k',
+  'kk',
+  'okie',
+  'oki',
+  'okk',
+  'okkk',
+  'okok',
+  'ya',
+  'yaa',
+  'ye',
+  'yea',
+  'yeah',
+  'nice',
+  'ic',
+  'oh',
+  'o',
+  'hmm',
+  'mhm',
+  'cool',
+  'sure',
+  'noted',
+  'ok g',
+  'ok la',
+  'okay la',
 ]);
 
 export const STOPWORDS = new Set(
@@ -89,9 +145,7 @@ export function looksSensitive(text: string): boolean {
     /\b[A-Z]\d{7}[A-Z]\b/i.test(text) || // passport / NRIC style
     /\d[\d\s-]{7,}\d/.test(text) || // phone, card, account numbers
     /[\w.+-]+@[\w-]+\.[\w.]+/.test(text) || // emails
-    /\b(passport|nric|ic no|dob|date of birth|password|passcode|pin|otp|address|bank|acc(?:ount)? no|cvv)\b/i.test(
-      text,
-    ) ||
+    /\b(passport|nric|ic no|dob|date of birth|password|passcode|pin|otp|address|bank|acc(?:ount)? no|cvv)\b/i.test(text) ||
     /https?:\/\//i.test(text)
   );
 }

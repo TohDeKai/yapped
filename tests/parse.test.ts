@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ExportError, parseExport } from '../src/engine/parse';
 import { ME, THEM, call, exportOf, msg } from './fixtures';
 
-const two = (year = 2026) => [
-  msg({ from: ME, at: `${year}-03-01T10:00:00` }),
-  msg({ from: THEM, at: `${year}-03-01T10:05:00` }),
-];
+const two = (year = 2026) => [msg({ from: ME, at: `${year}-03-01T10:00:00` }), msg({ from: THEM, at: `${year}-03-01T10:05:00` })];
 
 describe('parseExport', () => {
   it('rejects files that are not a Telegram export', () => {

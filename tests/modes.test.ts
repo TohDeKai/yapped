@@ -11,7 +11,13 @@ function steady(year: number, perDay: number, days = 150, from = ME) {
     const day = new Date(Date.UTC(year, 0, 1 + d)).toISOString().slice(0, 10);
     for (let i = 0; i < perDay; i++) {
       const who = i % 2 ? (from === ME ? THEM : ME) : from;
-      out.push(msg({ from: who, at: `${day}T${String(10 + Math.floor(i / 6)).padStart(2, '0')}:${String((i * 9) % 60).padStart(2, '0')}:00`, text: 'hello there friend' }));
+      out.push(
+        msg({
+          from: who,
+          at: `${day}T${String(10 + Math.floor(i / 6)).padStart(2, '0')}:${String((i * 9) % 60).padStart(2, '0')}:00`,
+          text: 'hello there friend',
+        }),
+      );
     }
   }
   return out;
@@ -54,7 +60,9 @@ describe('modes', () => {
   });
 
   it('mix mode uses both', () => {
-    const tones = pickSlides(chat(), 'mix').slides.filter((s) => !s.fixed).map((s) => TONE[s.id]);
+    const tones = pickSlides(chat(), 'mix')
+      .slides.filter((s) => !s.fixed)
+      .map((s) => TONE[s.id]);
     expect(tones.filter((t) => t === 'roast').length).toBeGreaterThanOrEqual(2);
     expect(tones.filter((t) => t === 'nice').length).toBeGreaterThanOrEqual(1);
   });
@@ -120,7 +128,9 @@ describe('friends no more (year over year)', () => {
       now.push(msg({ from: THEM, at: `${day}T13:00:00` }));
     }
     const ctx = buildCtx(parseExport(exportOf([...prev, ...now]), 2026), 'roast');
-    const ids = CANDIDATES.map((c) => c(ctx)).filter(Boolean).map((d) => d!.id);
+    const ids = CANDIDATES.map((c) => c(ctx))
+      .filter(Boolean)
+      .map((d) => d!.id);
     expect(ids).toContain('who-drifted');
     expect(ids).toContain('reply-then-now');
   });
@@ -130,8 +140,14 @@ describe('reply speed, then vs now', () => {
   it('skips a slowdown that is still under 2 minutes', () => {
     const fast = (year: number, gap: number) =>
       Array.from({ length: 40 }, (_, i) => [
-        msg({ from: ME, at: `${year}-02-${String(1 + (i % 28)).padStart(2, '0')}T${String(8 + Math.floor(i / 28)).padStart(2, '0')}:00:00` }),
-        msg({ from: THEM, at: `${year}-02-${String(1 + (i % 28)).padStart(2, '0')}T${String(8 + Math.floor(i / 28)).padStart(2, '0')}:00:${String(gap).padStart(2, '0')}` }),
+        msg({
+          from: ME,
+          at: `${year}-02-${String(1 + (i % 28)).padStart(2, '0')}T${String(8 + Math.floor(i / 28)).padStart(2, '0')}:00:00`,
+        }),
+        msg({
+          from: THEM,
+          at: `${year}-02-${String(1 + (i % 28)).padStart(2, '0')}T${String(8 + Math.floor(i / 28)).padStart(2, '0')}:00:${String(gap).padStart(2, '0')}`,
+        }),
       ]).flat();
     const ctx = buildCtx(parseExport(exportOf([...fast(2025, 7), ...fast(2026, 14)]), 2026), 'roast');
     expect(CANDIDATES.map((c) => c(ctx)).find((d) => d?.id === 'reply-then-now')).toBeUndefined();
@@ -141,7 +157,11 @@ describe('reply speed, then vs now', () => {
 describe('new stories', () => {
   const pool = (raw: unknown[], mode: Mode = 'nice') => {
     const ctx = buildCtx(parseExport(exportOf(raw), 2026), mode);
-    return new Map(CANDIDATES.map((c) => c(ctx)).filter(Boolean).map((d) => [d!.id, d!]));
+    return new Map(
+      CANDIDATES.map((c) => c(ctx))
+        .filter(Boolean)
+        .map((d) => [d!.id, d!]),
+    );
   };
 
   it('day one: counts the days since your first message ever', () => {

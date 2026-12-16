@@ -37,7 +37,7 @@ export const MASCOT_THEME: Record<Mascot, Theme> = {
   pottymouth: 'kaya',
   book: 'pink',
   magnet: 'pink',
-  ice: 'blue',
+  ice: 'midnight',
 };
 
 export const SLIDE_MASCOT: Record<string, Mascot> = {

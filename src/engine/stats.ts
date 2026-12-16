@@ -11,6 +11,8 @@ import {
   emojisIn,
   isLaughOnly,
   laughsIn,
+  swearsIn,
+  censor,
   words,
 } from './text';
 
@@ -544,6 +546,25 @@ const singlish: Candidate = (ctx) => {
     big: `"${fav}"`,
     title: `You said "${fav}" ${times(favN)}`,
     body: `${ctx.name(top)} is the more Singlish one, with ${fmt(c[top])} lahs, lehs and alrs.`,
+    bars: duel(ctx, c),
+  };
+};
+
+const pottymouth: Candidate = (ctx) => {
+  const c: [number, number] = [0, 0];
+  const fav = new Map<string, number>();
+  for (const m of ctx.text) for (const w of swearsIn(m.text)) { c[m.who]++; bump(fav, w); }
+  if (c[0] + c[1] < 5) return null;
+  const [word, favN] = topOf(fav, 1)[0];
+  const top = leader(c);
+  return {
+    id: 'pottymouth', group: 'humour', fixed: false,
+    score: 0.25 + sat(c[0] + c[1], 60) * 0.4 + imbalance(...c) * 0.3,
+    kicker: 'Pottymouth',
+    big: `"${censor(word)}"`,
+    title: `${ctx.name(top)} swore ${times(c[top])}`,
+    body: `${fmt(c[0] + c[1])} swears between you, and "${censor(word)}" came up ${times(favN)}. ` +
+      (ctx.roast ? 'Your mothers would be so proud.' : 'Colourful language, lah.'),
     bars: duel(ctx, c),
   };
 };
@@ -1177,6 +1198,7 @@ export const TONE: Record<string, Tone> = {
   'laugh-meter': 'nice',
   'dry-texter': 'roast',
   singlish: 'nice',
+  pottymouth: 'both',
   love: 'nice',
   sorry: 'roast',
   goodnight: 'nice',
@@ -1204,7 +1226,7 @@ export const TONE: Record<string, Tone> = {
 export const FIXED_SLIDES = { intro, yapper, clock, vocab };
 
 export const CANDIDATES: Candidate[] = [
-  firstTexter, doubleTexter, replySpeed, leftOnRead, essayist, laughMeter, dryTexter, singlish,
+  firstTexter, doubleTexter, replySpeed, leftOnRead, essayist, laughMeter, dryTexter, singlish, pottymouth,
   loveCounter, sorryCounter, goodnight, logistics, streak, coldWar, chaosDay, peakMonth, nightOwl,
   weekend, calls, hearts, perfectionist, stickers, voiceNotes, videoNotes, photos,
   capsLock, questions, signatureWord, forwards, replyThreader,

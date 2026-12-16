@@ -38,13 +38,12 @@ describe('about page', () => {
   const page = () => renderAbout();
   const hrefs = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 
-  it('says nothing is saved and links the repo, the subreddit and the contact email', () => {
+  it('says nothing is saved and links the repo and the subreddit, with no email', () => {
     const el = page();
     expect(el.textContent).toMatch(/Nothing is saved/);
     expect(el.textContent).toMatch(/Open source/);
-    expect(hrefs(el)).toEqual(
-      expect.arrayContaining(['https://github.com/TohDeKai/yapped', 'https://www.reddit.com/r/Yapped/', 'mailto:dk.toh.dev@gmail.com']),
-    );
+    expect(hrefs(el)).toEqual(expect.arrayContaining(['https://github.com/TohDeKai/yapped', 'https://www.reddit.com/r/Yapped/']));
+    expect(hrefs(el).some((h) => h?.startsWith('mailto:'))).toBe(false);
   });
 
   it('opens outside links in a new tab without leaking the opener', () => {

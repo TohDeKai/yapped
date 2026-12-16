@@ -1,7 +1,7 @@
 // The About page: what Yapped does with your chat (nothing), where the code
 // lives, and a gallery of every story card, played by Rick and Morty.
 
-import { CONTACT_EMAIL, REDDIT_URL, REPO_URL } from '../config';
+import { REDDIT_URL, REPO_URL } from '../config';
 import { GALLERY_YEAR, gallery, type GalleryCard, type GalleryKind } from '../about/gallery';
 import { el, mascotEl, renderSlide } from './slide';
 import { header } from './screens';
@@ -112,6 +112,12 @@ export function renderAbout(): HTMLElement {
       link('Join r/Yapped', REDDIT_URL, 'btn ghost big', true),
     ),
   );
-  const footer = el('footer', 'about-footer', 'Bugs, ideas or fan mail: ', link(CONTACT_EMAIL, `mailto:${CONTACT_EMAIL}`, 'about-mail'));
+  const footer = el(
+    'footer',
+    'about-footer',
+    'Bugs, ideas or fan mail? Post them on ',
+    link('r/Yapped', REDDIT_URL, 'about-mail', true),
+    '.',
+  );
   return el('div', 'about', header(true), el('main', 'about-main', intro, code, galleryEl(), footer));
 }

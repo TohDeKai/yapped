@@ -44,6 +44,12 @@ export async function sendLink(
   }
 }
 
+/** The QR library packs a v2 link's uppercase story part in dense alphanumeric mode by itself. */
 export function qrSvg(text: string): Promise<string> {
-  return QRCode.toString(text, { type: 'svg', errorCorrectionLevel: 'L', margin: 1, color: { dark: '#0b0b0f', light: '#f6f4ee' } });
+  return QRCode.toString(text, {
+    type: 'svg',
+    errorCorrectionLevel: 'L',
+    margin: 1,
+    color: { dark: '#0b0b0f', light: '#f6f4ee' },
+  });
 }

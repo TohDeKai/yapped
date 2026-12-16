@@ -57,4 +57,11 @@ describe('qrSvg', () => {
     expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).toContain('<path');
   });
+
+  it('packs the uppercase story part of a v2 link densely, so its QR is smaller', async () => {
+    const side = (svg: string) => Number(svg.match(/viewBox="0 0 (\d+)/)![1]);
+    const v2 = await qrSvg('https://yapped.example/#s=v2.' + '0A:'.repeat(600));
+    const mixedCase = await qrSvg('https://yapped.example/#s=v1.' + '0a_'.repeat(600));
+    expect(side(v2)).toBeLessThan(side(mixedCase));
+  });
 });

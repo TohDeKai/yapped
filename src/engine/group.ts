@@ -148,6 +148,13 @@ function intro(ctx: GroupCtx): GDraft {
   };
 }
 
+/** Where you rank, when you picked yourself. */
+function youLine(ctx: GroupCtx): string | undefined {
+  if (ctx.me === undefined) return undefined;
+  const rank = [...ctx.count].sort((a, b) => b - a).indexOf(ctx.count[ctx.me]) + 1;
+  return `You're #${rank} of ${ctx.n}.${ctx.roast && rank === 1 ? ' Let others talk.' : ''}`;
+}
+
 function yappers(ctx: GroupCtx): GDraft {
   const t = top(ctx.count);
   const share = pct(ctx.count[t], ctx.msgs.length);
@@ -163,7 +170,9 @@ function yappers(ctx: GroupCtx): GDraft {
     score: 1,
     kicker: 'Top yappers',
     title,
-    body: ctx.roast && share >= 30 ? `Everyone else combined: ${100 - share}%.` : `${ctx.name(t)} sent ${share}% of all messages.`,
+    body:
+      youLine(ctx) ??
+      (ctx.roast && share >= 30 ? `Everyone else combined: ${100 - share}%.` : `${ctx.name(t)} sent ${share}% of all messages.`),
     bars: board(ctx, ctx.count),
   };
 }
@@ -251,7 +260,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
           { text: 'messages', count: fmt(total) },
           { text: 'people talking', count: fmt(ctx.n) },
           ...picked
-            .filter((s) => !s.fixed && s.big && s.id !== 'g-you')
+            .filter((s) => !s.fixed && s.big)
             .slice(0, 2)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
@@ -261,21 +270,6 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
 }
 
 // ---------- variable ----------
-
-const you: GCandidate = (ctx) => {
-  if (ctx.me === undefined) return null;
-  const rank = [...ctx.count].sort((a, b) => b - a).indexOf(ctx.count[ctx.me]) + 1;
-  return {
-    id: 'g-you',
-    group: 'you',
-    fixed: false,
-    score: 1,
-    kicker: 'Your year in the group',
-    big: `#${rank}`,
-    title: `You're #${rank} of ${ctx.n} yappers`,
-    body: `${fmt(ctx.count[ctx.me])} messages, ${pct(ctx.count[ctx.me], ctx.msgs.length)}% of the chat.${ctx.roast && rank === 1 ? ' Let others talk.' : ''}`,
-  };
-};
 
 const lurker: GCandidate = (ctx) => {
   if (ctx.n < 3) return null;
@@ -421,28 +415,6 @@ const hype: GCandidate = (ctx) => {
   };
 };
 
-const audience: GCandidate = (ctx) => {
-  const c = new Array(ctx.n).fill(0);
-  for (let i = 0; i < ctx.msgs.length; i++) {
-    const m = ctx.msgs[i];
-    for (let j = i + 1; j < Math.min(i + 4, ctx.msgs.length) && secs(ctx.msgs[j]) - secs(m) < 300; j++)
-      if (ctx.msgs[j].who !== m.who && laughsIn(ctx.msgs[j].text).length) c[m.who]++;
-  }
-  if (sum(c) < 10) return null;
-  const t = top(c);
-  return {
-    id: 'g-audience',
-    group: 'humour',
-    fixed: false,
-    score: 0.3 + lead(c) * 0.5,
-    kicker: 'Funniest person',
-    big: fmt(c[t]),
-    title: `${ctx.name(t)} made the group laugh ${times(c[t])}`,
-    body: 'Laughs within 5 minutes of their message.',
-    bars: board(ctx, c),
-  };
-};
-
 const laughs: GCandidate = (ctx) => {
   const c = new Array(ctx.n).fill(0);
   for (const m of ctx.text) c[m.who] += laughsIn(m.text).length;
@@ -508,20 +480,6 @@ const voice = media(
   (m) => m.kind === 'voice',
   5,
   (w, n) => `${w} sent ${fmt(n)} voice notes. Podcast when?`,
-);
-const photos = media(
-  'g-photos',
-  'Group photographer',
-  (m) => m.kind === 'photo',
-  10,
-  (w, n) => `${w} shared ${fmt(n)} photos`,
-);
-const forwards = media(
-  'g-forwards',
-  'Forward thinking',
-  (m) => m.forwarded,
-  10,
-  (w, n) => `${w} forwarded ${fmt(n)} things. Chain messages included.`,
 );
 
 const singlish: GCandidate = (ctx) => {
@@ -616,23 +574,6 @@ const renamed: GCandidate = (ctx) => {
     big: fmt(n),
     title: `Renamed ${times(n)} this year`,
     body: ctx.roast ? 'Commit to a name, please.' : 'Still finding yourselves.',
-  };
-};
-
-const pins: GCandidate = (ctx) => {
-  const c = ctx.chat.pins;
-  if (sum(c) < 3) return null;
-  const t = top(c);
-  return {
-    id: 'g-pins',
-    group: 'events',
-    fixed: false,
-    score: 0.15 + sat(sum(c), 15) * 0.5,
-    kicker: 'Pinned',
-    big: fmt(sum(c)),
-    title: `${fmt(sum(c))} pinned messages`,
-    body: `${ctx.name(t)} is the group's librarian.`,
-    bars: board(ctx, c),
   };
 };
 
@@ -847,7 +788,6 @@ const rising: GCandidate = (ctx) => {
 };
 
 export const GROUP_CANDIDATES: GCandidate[] = [
-  you,
   lurker,
   reviver,
   killer,
@@ -855,19 +795,15 @@ export const GROUP_CANDIDATES: GCandidate[] = [
   ignored,
   duo,
   hype,
-  audience,
   laughs,
   night,
   stickers,
   voice,
-  photos,
-  forwards,
   singlish,
   pottymouth,
   planning,
   calls,
   renamed,
-  pins,
   comings,
   dead,
   peakMonth,
@@ -880,7 +816,6 @@ export const GROUP_CANDIDATES: GCandidate[] = [
 ];
 
 export const GROUP_TONE: Record<string, Tone> = {
-  'g-you': 'both',
   'g-lurker': 'both',
   'g-reviver': 'nice',
   'g-killer': 'roast',
@@ -888,19 +823,15 @@ export const GROUP_TONE: Record<string, Tone> = {
   'g-ignored': 'roast',
   'g-duo': 'both',
   'g-hype': 'nice',
-  'g-audience': 'nice',
   'g-laughs': 'nice',
   'g-night': 'both',
   'g-stickers': 'both',
   'g-voice': 'both',
-  'g-photos': 'both',
-  'g-forwards': 'roast',
   'g-singlish': 'nice',
   'g-pottymouth': 'both',
   'g-planning': 'roast',
   'g-calls': 'nice',
   'g-renamed': 'both',
-  'g-pins': 'nice',
   'g-comings': 'both',
   'g-dead': 'roast',
   'g-peak-month': 'nice',
@@ -930,7 +861,7 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
     .filter((d): d is GDraft => d !== null && fits(GROUP_TONE[d.id]))
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
-  const v = choose(pool, mode, ['g-yoy', 'g-what-changed', 'g-you'], variable);
+  const v = choose(pool, mode, ['g-yoy', 'g-what-changed'], variable);
   const { lead, rest } = splitLead(v);
   const slides = layout(
     {

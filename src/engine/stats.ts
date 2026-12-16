@@ -186,7 +186,6 @@ export const MONTHS = [
   'November',
   'December',
 ];
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const fmtDay = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 const fmtHour = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 
@@ -456,12 +455,8 @@ const firstTexter: Candidate = (ctx) => {
     score: 0.25 + imbalance(a, b) * 1.2,
     kicker: 'Who texts first?',
     big: `${share}%`,
-    title:
-      share >= 60 ? `${ctx.name(top)} always ${ctx.roast ? 'makes the first move' : 'reaches out first'}` : 'You take turns starting it',
-    body:
-      share >= 60
-        ? `${ctx.name(top)} opened ${share}% of your conversations. ${ctx.roast ? `${ctx.name(1 - top)}, would it kill you?` : 'Someone is always thinking of you.'}`
-        : `${ctx.name(top)} opened ${share}% of your conversations. Healthy. Suspiciously healthy.`,
+    title: share >= 60 ? `${ctx.name(top)} always reaches out first` : 'You take turns starting it',
+    body: share >= 60 ? 'Someone is always thinking of you.' : 'Healthy. Suspiciously healthy.',
     bars: duel(ctx, ctx.starts),
   };
 };
@@ -688,10 +683,24 @@ const sorryCounter = counter('sorry', 'affection', SORRY, 4, 'Apology tracker', 
   `${ctx.name(top)} said sorry ${times(c[top])}`,
   `${ctx.name(1 - top)} only managed ${fmt(c[1 - top])}. Who's really in the wrong here?`,
 ]);
-const goodnight = counter('goodnight', 'affection', GOODNIGHT, 5, 'Goodnights', (ctx, c, top) => [
-  `${fmt(c[0] + c[1])} goodnights`,
-  `${ctx.name(top)} tucks this chat in most nights.`,
-]);
+/** Most nights in a row with a goodnight from either of you. */
+function goodnightStreak(ctx: Ctx): number {
+  const nights = [...new Set(ctx.msgs.filter((m) => GOODNIGHT.test(m.text)).map((m) => m.day))].sort();
+  let best = nights.length ? 1 : 0,
+    run = 1;
+  for (let i = 1; i < nights.length; i++) {
+    run = (Date.parse(nights[i]) - Date.parse(nights[i - 1])) / 86400000 === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+const goodnight = counter('goodnight', 'affection', GOODNIGHT, 5, 'Goodnights', (ctx, _c, top) => {
+  const run = goodnightStreak(ctx);
+  return [
+    `${ctx.name(top)} tucks this chat in most nights`,
+    run >= 7 ? `Once ${run} nights in a row. Adorable.` : `${ctx.name(1 - top)}, say it back sometimes.`,
+  ];
+});
 const logistics = counter('logistics', 'humour', LOGISTICS, 15, 'Logistics department', (ctx, c, top) => [
   `"Where are you?" and friends: ${times(c[0] + c[1])}`,
   ctx.roast
@@ -801,24 +810,6 @@ const nightOwl: Candidate = (ctx) => {
     title: `${fmt(c[0] + c[1])} messages between midnight and 5am`,
     body: `${ctx.name(top)} is the main culprit. Go to sleep.`,
     bars: duel(ctx, c),
-  };
-};
-
-const weekend: Candidate = (ctx) => {
-  const byDay = new Array(7).fill(0);
-  for (const m of ctx.msgs) byDay[m.weekday]++;
-  const peak = byDay.indexOf(Math.max(...byDay));
-  const avg = sum(byDay) / 7;
-  if (ctx.msgs.length < 50) return null;
-  return {
-    id: 'weekday',
-    group: 'time',
-    fixed: false,
-    score: 0.1 + sat(byDay[peak] / avg - 1, 0.8) * 0.5,
-    kicker: 'Favourite day',
-    big: DAYS[peak],
-    title: 'is when you two come alive',
-    body: `${pct(byDay[peak], ctx.msgs.length)}% of all your messages land on a ${DAYS[peak]}.`,
   };
 };
 
@@ -934,11 +925,6 @@ const voiceNotes = media('voice-notes', 'voice', 3, 'Voice notes', (ctx, c, top,
   `${fmtDuration(dur)} of voice notes`,
   `${ctx.name(top)} sent ${fmt(c[top])}. Podcast when?`,
 ]);
-const videoNotes = media('video-notes', 'video_note', 3, 'Video bubbles', (ctx, c, top, dur) => [
-  fmt(c[0] + c[1]),
-  `${fmt(c[0] + c[1])} video bubbles`,
-  `${fmtDuration(dur)} of faces. ${ctx.name(top)} is the main character.`,
-]);
 const photos = media('photos', 'photo', 10, 'Camera roll', (ctx, c, top) => [
   fmt(c[0] + c[1]),
   `${fmt(c[0] + c[1])} photos shared`,
@@ -960,82 +946,6 @@ const capsLock: Candidate = (ctx) => {
     kicker: 'Indoor voice: off',
     big: 'WHY ARE WE YELLING',
     title: `${ctx.name(top)} sent ${fmt(c[top])} messages in ALL CAPS`,
-    bars: duel(ctx, c),
-  };
-};
-
-const questions: Candidate = (ctx) => {
-  const c = countWhere(ctx, (m) => m.text.includes('?'));
-  if (c[0] + c[1] < 10) return null;
-  const top = leader(c);
-  return {
-    id: 'questions',
-    group: 'effort',
-    fixed: false,
-    score: 0.1 + imbalance(...c) * 0.8,
-    kicker: 'The interviewer',
-    big: `${fmt(c[top])}?`,
-    title: `${ctx.name(top)} asked ${fmt(c[top])} questions`,
-    body: `${ctx.name(1 - top)} asked ${fmt(c[1 - top])}. One of you is curious, one of you is answering.`,
-    bars: duel(ctx, c),
-  };
-};
-
-const signatureWord: Candidate = (ctx) => {
-  // A word one person uses a lot and the other almost never does.
-  const sig = [0, 1].map((w) => {
-    const mine = ctx.wordsBy[w],
-      theirs = ctx.wordsBy[1 - w];
-    let best: [string, number, number] | null = null;
-    for (const [k, n] of mine) {
-      if (n < 4 || k.length < 2 || STOPWORDS.has(k) || /^\d+$/.test(k)) continue;
-      const lift = (n + 1) / ((theirs.get(k) ?? 0) + 1);
-      if (!best || lift > best[2]) best = [k, n, lift];
-    }
-    return best;
-  });
-  if (!sig[0] || !sig[1]) return null;
-  return {
-    id: 'signature',
-    group: 'humour',
-    fixed: false,
-    score: 0.2 + sat(Math.min(sig[0][2], sig[1][2]) - 1, 4) * 0.6,
-    kicker: 'Signature words',
-    title: 'Words that are basically your names',
-    lists: [0, 1].map((w) => ({ who: ctx.name(w), items: [{ text: sig[w]![0], count: `${fmt(sig[w]![1])}×` }] })),
-  };
-};
-
-const forwards: Candidate = (ctx) => {
-  const c = countWhere(ctx, (m) => m.forwarded);
-  if (c[0] + c[1] < 5) return null;
-  const top = leader(c);
-  return {
-    id: 'forwards',
-    group: 'media',
-    fixed: false,
-    score: 0.15 + imbalance(...c) * 0.5 + sat(c[0] + c[1], 30) * 0.3,
-    kicker: 'Forward thinking',
-    big: fmt(c[0] + c[1]),
-    title: `${fmt(c[0] + c[1])} forwarded messages`,
-    body: `${ctx.name(top)} forwards everything. Memes, CVs, chain messages, the lot.`,
-    bars: duel(ctx, c),
-  };
-};
-
-const replyThreader: Candidate = (ctx) => {
-  const c = countWhere(ctx, (m) => m.replyTo != null);
-  if (c[0] + c[1] < 10) return null;
-  const top = leader(c);
-  return {
-    id: 'threader',
-    group: 'style',
-    fixed: false,
-    score: 0.1 + imbalance(...c) * 0.6,
-    kicker: 'Swipe to reply',
-    big: fmt(c[top]),
-    title: `${ctx.name(top)} quote-replied ${times(c[top])}`,
-    body: `Keeping the chat organised, one swipe at a time.`,
     bars: duel(ctx, c),
   };
 };
@@ -1205,90 +1115,6 @@ const dayOne: Candidate = (ctx) => {
   };
 };
 
-const alwaysThere: Candidate = (ctx) => {
-  const all = [...ctx.replyTimes[0], ...ctx.replyTimes[1]];
-  if (ctx.replyTimes[0].length < 10 || ctx.replyTimes[1].length < 10) return null;
-  const quick = (xs: number[]) => xs.filter((t) => t <= 300).length / xs.length;
-  const share = quick(all);
-  const per = [0, 1].map((w) => Math.round(quick(ctx.replyTimes[w]) * 100)) as [number, number];
-  const top = leader(per);
-  return {
-    id: 'always-there',
-    group: 'effort',
-    fixed: false,
-    score: 0.2 + sat(share, 0.5) * 0.6,
-    kicker: 'Always there',
-    big: `${Math.round(share * 100)}%`,
-    title: 'of replies came within 5 minutes',
-    body: `${ctx.name(top)} is the quicker one: ${per[top]}% of the time.`,
-    bars: duel(ctx, per, (n) => `${n}%`),
-  };
-};
-
-const comeback: Candidate = (ctx) => {
-  let best = { gap: 0, at: 0 };
-  for (let i = 1; i < ctx.msgs.length; i++) {
-    const gap = secs(ctx.msgs[i]) - secs(ctx.msgs[i - 1]);
-    if (gap > best.gap) best = { gap, at: i };
-  }
-  if (best.gap < 3 * 86400) return null;
-  const start = secs(ctx.msgs[best.at]);
-  let n = 0;
-  for (let i = best.at; i < ctx.msgs.length && secs(ctx.msgs[i]) - start < 86400; i++) n++;
-  if (n < 10) return null;
-  return {
-    id: 'comeback',
-    group: 'time',
-    fixed: false,
-    score: 0.2 + sat(n, 50) * 0.5,
-    kicker: 'The comeback',
-    big: fmt(n),
-    title: `messages within a day of breaking a ${Math.round(best.gap / 86400)}-day silence`,
-    body: 'Picked up right where you left off.',
-  };
-};
-
-const goodnightStreak: Candidate = (ctx) => {
-  const nights = [...new Set(ctx.msgs.filter((m) => GOODNIGHT.test(m.text)).map((m) => m.day))].sort();
-  let best = nights.length ? 1 : 0,
-    run = 1;
-  for (let i = 1; i < nights.length; i++) {
-    run = (Date.parse(nights[i]) - Date.parse(nights[i - 1])) / 86400000 === 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-  }
-  if (best < 3) return null;
-  return {
-    id: 'goodnight-streak',
-    group: 'affection',
-    fixed: false,
-    score: 0.2 + sat(best, 14) * 0.6,
-    kicker: 'Goodnight streak',
-    big: `${best} nights`,
-    title: 'of goodnights in a row',
-    body: 'Not one night missed. Adorable.',
-  };
-};
-
-const bestDay: Candidate = (ctx) => {
-  const byDay = new Map<string, number>();
-  for (const m of ctx.msgs) {
-    const n = laughsIn(m.text).length;
-    if (n) bump(byDay, m.day, n);
-  }
-  const top = topOf(byDay, 1)[0];
-  if (!top || top[1] < 5) return null;
-  return {
-    id: 'best-day',
-    group: 'humour',
-    fixed: false,
-    score: 0.2 + sat(top[1], 30) * 0.5,
-    kicker: 'Funniest day',
-    big: fmtDay(top[0]),
-    title: `${fmt(top[1])} laughs in one day`,
-    body: 'Whatever happened that day, it was a hit.',
-  };
-};
-
 // ---------- more roast stories ----------
 
 const simp: Candidate = (ctx) => {
@@ -1339,10 +1165,12 @@ const convoKiller: Candidate = (ctx) => {
 };
 
 const seenZoned: Candidate = (ctx) => {
+  const asked: [number, number] = [0, 0];
   const c: [number, number] = [0, 0];
   for (let i = 0; i < ctx.msgs.length; i++) {
     const q = ctx.msgs[i];
     if (!q.text.includes('?')) continue;
+    asked[q.who]++;
     const answer = ctx.msgs.slice(i + 1).find((m) => m.who !== q.who);
     if (!answer || secs(answer) - secs(q) > REPLY_WINDOW) c[q.who]++;
   }
@@ -1355,34 +1183,9 @@ const seenZoned: Candidate = (ctx) => {
     score: 0.25 + sat(c[0] + c[1], 30) * 0.3 + imbalance(...c) * 0.4,
     kicker: 'Seen-zoned',
     big: fmt(c[top]),
-    title: `${ctx.name(top)} had ${fmt(c[top])} questions left hanging`,
-    body: `No answer for 12 hours or more. ${ctx.name(1 - top)}, they were waiting.`,
+    title: `questions from ${ctx.name(top)} never got an answer`,
+    body: `Out of ${fmt(asked[top])} asked. ${ctx.name(1 - top)}, they're still waiting.`,
     bars: duel(ctx, c),
-  };
-};
-
-const effortGap: Candidate = (ctx) => {
-  const n: [number, number] = [0, 0];
-  const w: [number, number] = [0, 0];
-  for (const m of ctx.text) {
-    n[m.who]++;
-    w[m.who] += words(m.text).length;
-  }
-  if (n[0] < 20 || n[1] < 20) return null;
-  const avg = [0, 1].map((x) => w[x] / n[x]) as [number, number];
-  const long = leader(avg);
-  const ratio = avg[long] / Math.max(avg[1 - long], 0.1);
-  if (ratio < 1.6) return null;
-  return {
-    id: 'effort-gap',
-    group: 'style',
-    fixed: false,
-    score: 0.2 + sat(ratio - 1, 2) * 0.7,
-    kicker: 'Effort gap',
-    big: `${ratio.toFixed(1)}×`,
-    title: `${ctx.name(long)} writes ${ratio.toFixed(1)}× more per message`,
-    body: `${ctx.name(long)} averages ${avg[long].toFixed(1)} words. ${ctx.name(1 - long)}: ${avg[1 - long].toFixed(1)}. Matching energy is free.`,
-    bars: duel(ctx, avg, (x) => `${x.toFixed(1)} words`),
   };
 };
 
@@ -1446,17 +1249,12 @@ export const TONE: Record<string, Tone> = {
   'reply-then-now': 'roast',
   'who-drifted': 'roast',
   'day-one': 'nice',
-  'always-there': 'nice',
-  comeback: 'nice',
-  'goodnight-streak': 'nice',
-  'best-day': 'nice',
   simp: 'roast',
   'convo-killer': 'roast',
   'seen-zoned': 'roast',
-  'effort-gap': 'roast',
   'ghost-month': 'roast',
   'one-sided-gn': 'roast',
-  'first-texter': 'both',
+  'first-texter': 'nice',
   'double-texter': 'roast',
   'reply-speed': 'both',
   'left-on-read': 'roast',
@@ -1474,19 +1272,13 @@ export const TONE: Record<string, Tone> = {
   'chaos-day': 'nice',
   'peak-month': 'nice',
   'night-owl': 'both',
-  weekday: 'nice',
   calls: 'nice',
   reactions: 'nice',
   perfectionist: 'roast',
   stickers: 'nice',
   'voice-notes': 'nice',
-  'video-notes': 'nice',
   photos: 'nice',
   'caps-lock': 'roast',
-  questions: 'both',
-  signature: 'nice',
-  forwards: 'roast',
-  threader: 'nice',
 };
 
 export const FIXED_SLIDES = { intro, yapper, clock, vocab };
@@ -1510,32 +1302,21 @@ export const CANDIDATES: Candidate[] = [
   chaosDay,
   peakMonth,
   nightOwl,
-  weekend,
   calls,
   hearts,
   perfectionist,
   stickers,
   voiceNotes,
-  videoNotes,
   photos,
   capsLock,
-  questions,
-  signatureWord,
-  forwards,
-  replyThreader,
   yoy,
   whatChanged,
   replyThenNow,
   whoDrifted,
   dayOne,
-  alwaysThere,
-  comeback,
-  goodnightStreak,
-  bestDay,
   simp,
   convoKiller,
   seenZoned,
-  effortGap,
   ghostMonth,
   oneSidedGoodnight,
 ];

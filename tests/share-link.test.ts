@@ -78,7 +78,7 @@ describe('story links (watch on your phone)', () => {
     expect(qrBits(url)).toBeLessThanOrEqual(QR_BITS);
     const back = await decodeStory(new URL(url).hash);
     expect(back!.slides).toHaveLength(20);
-    expect(back!.alts?.nice).toHaveLength(20);
+    expect(back!.alts?.nice).toHaveLength(deck('nice').length);
     expect(back!.alts?.roast).toHaveLength(deck('roast').length);
   });
 

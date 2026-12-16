@@ -92,17 +92,16 @@ describe('group stories', () => {
     expect(pool(busy(), 'nice').get('g-lurker')!.title).toBe('Zed is the quiet one');
   });
 
-  it('marks you on leaderboards and adds your own slide when you pick yourself', () => {
+  it('marks you on leaderboards and says where you rank when you pick yourself', () => {
     const g = busy();
     const me = g.members.indexOf('Mei');
     const { slides } = pickGroupSlides(g, 'nice', me);
     expect(slides[1].bars!.find((b) => b.label.startsWith('Mei'))!.label).toBe('Mei (you)');
-    const you = slides.find((s) => s.id === 'g-you')!;
-    expect(you.title).toMatch(/^You're #3 of 5 yappers$/);
+    expect(slides[1].body).toBe("You're #3 of 5.");
   });
 
-  it('has no "you" slide when you skip the step', () => {
-    expect(pickGroupSlides(busy(), 'nice').pool.some((s) => s.id === 'g-you')).toBe(false);
+  it('has no rank line when you skip the step', () => {
+    expect(pickGroupSlides(busy(), 'nice').slides[1].body).not.toMatch(/^You're/);
   });
 
   it('counts renames and people leaving', () => {

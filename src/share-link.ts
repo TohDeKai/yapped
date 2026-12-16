@@ -5,13 +5,13 @@
 // Anyone can craft a link, so decoding validates every field before use.
 
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
-import type { Mode, Slide } from './engine/stats';
+import { MAX_STORIES, type Mode, type Slide } from './engine/stats';
 
 const VERSION = 'v1';
 const PREFIX = `s=${VERSION}.`;
 const THEMES = new Set<Theme>(['mint', 'blue', 'pink', 'kaya', 'chilli', 'purple', 'midnight']);
 const MASCOTS = new Set(Object.keys(MASCOT_THEME) as Mascot[]);
-const MAX_SLIDES = 12;
+const MAX_SLIDES = MAX_STORIES;
 const MAX_TEXT = 300;
 
 const MODES: Mode[] = ['nice', 'roast', 'mix'];
@@ -65,6 +65,20 @@ export async function storyUrl(base: string, story: SharedStory): Promise<string
   u.search = '';
   u.hash = await encodeStory(story);
   return u.toString();
+}
+
+/** Most characters a QR code holds (version 40, low error correction, byte mode). */
+export const QR_MAX = 2953;
+
+/**
+ * The link for the QR code. Long decks with their flip versions overflow a QR
+ * code, so past QR_MAX the flip versions are left out: the phone still plays
+ * the whole deck, it just can't switch versions at the end.
+ */
+export async function qrStoryUrl(base: string, story: SharedStory): Promise<string> {
+  const full = await storyUrl(base, story);
+  if (full.length <= QR_MAX || !story.alts) return full;
+  return storyUrl(base, { ...story, alts: {} });
 }
 
 // ---------- validation ----------

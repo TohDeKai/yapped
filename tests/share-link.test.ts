@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseExport } from '../src/engine/parse';
 import { pickSlides } from '../src/engine/stats';
-import { decodeStory, encodeStory, storyUrl } from '../src/share-link';
+import { QR_MAX, decodeStory, encodeStory, qrStoryUrl, storyUrl } from '../src/share-link';
 import { pickGroupSlides } from '../src/engine/group';
 import { parseGroupExport } from '../src/engine/parse';
 import { busyYear, exportOf, groupOf, groupYear } from './fixtures';
@@ -9,6 +9,38 @@ import { busyYear, exportOf, groupOf, groupYear } from './fixtures';
 const story = () => ({ year: 2026, slides: pickSlides(parseExport(exportOf(busyYear()), 2026)).slides });
 
 describe('story links (watch on your phone)', () => {
+  it('carries a 20-story deck', async () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const slides = pickSlides(chat, 'mix', 15).slides;
+    expect(slides).toHaveLength(20);
+    const back = await decodeStory(await encodeStory({ year: 2026, slides }));
+    expect(back!.slides).toHaveLength(20);
+  });
+
+  it('keeps the flip versions in the QR link while they fit', async () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const story = {
+      year: 2026,
+      mode: 'mix' as const,
+      slides: pickSlides(chat, 'mix').slides,
+      alts: { nice: pickSlides(chat, 'nice').slides },
+    };
+    const back = await decodeStory(new URL(await qrStoryUrl('https://yapped.example/', story)).hash);
+    expect(back!.alts?.nice).toHaveLength(10);
+  });
+
+  it('drops the flip versions from the QR link when a long deck would overflow it', async () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const deck = (m: 'nice' | 'roast' | 'mix') => pickSlides(chat, m, 15).slides;
+    const story = { year: 2026, mode: 'mix' as const, slides: deck('mix'), alts: { nice: deck('nice'), roast: deck('roast') } };
+    expect((await storyUrl('https://yapped.example/', story)).length).toBeGreaterThan(QR_MAX);
+    const url = await qrStoryUrl('https://yapped.example/', story);
+    expect(url.length).toBeLessThanOrEqual(QR_MAX);
+    const back = await decodeStory(new URL(url).hash);
+    expect(back!.slides).toHaveLength(20);
+    expect(back!.alts?.nice).toBeUndefined();
+  });
+
   it('round-trips the slides through the link', async () => {
     const s = story();
     const back = await decodeStory(await encodeStory(s));

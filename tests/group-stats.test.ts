@@ -37,6 +37,14 @@ function crowd(n: number) {
 }
 
 describe('group decks', () => {
+  it('makes a shorter or longer deck when asked, fixed slides still in place', () => {
+    for (const variable of [1, 7]) {
+      const { slides, pool } = pickGroupSlides(busy(), 'mix', undefined, variable);
+      expect(slides).toHaveLength(5 + Math.min(variable, pool.length));
+      expect(slides.filter((s) => s.fixed).map((s) => s.id)).toEqual(['g-intro', 'g-yappers', 'clock', 'g-vocab', 'g-finale']);
+    }
+  });
+
   it('makes 10 slides with the 5 fixed group slides in place, in every mode', () => {
     for (const m of MODES) {
       const { slides } = pickGroupSlides(busy(), m);

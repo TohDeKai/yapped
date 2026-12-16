@@ -1492,18 +1492,37 @@ export interface Wrapped {
   pool: Slide[]; // every story that fits the mode and had enough data, best first
 }
 
-/** How many variable slides of each tone a deck takes. */
-export const QUOTA: Record<Mode, { nice: number; roast: number }> = {
-  nice: { nice: 5, roast: 0 },
-  roast: { nice: 0, roast: 5 },
-  mix: { nice: 2, roast: 3 },
-};
+/** Every deck has these 5: intro, top yapper, clock, vocab and finale. */
+export const FIXED_STORIES = 5;
+/** The story count slider's range and starting point (whole deck, fixed slides included). */
+export const MIN_STORIES = 6;
+export const MAX_STORIES = 20;
+export const DEFAULT_STORIES = 10;
+
+/** How many variable slides of each tone a deck of `variable` stories takes. Mix is ~40% sweet. */
+export function quotaFor(mode: Mode, variable: number): { nice: number; roast: number } {
+  if (mode === 'nice') return { nice: variable, roast: 0 };
+  if (mode === 'roast') return { nice: 0, roast: variable };
+  const nice = Math.round(variable * 0.4 - 0.01); // 5 -> 2/3, 10 -> 4/6
+  return { nice, roast: variable - nice };
+}
+
+/** Keeps a requested variable count inside the slider's range. */
+export const clampVariable = (n: number) => Math.min(MAX_STORIES - FIXED_STORIES, Math.max(MIN_STORIES - FIXED_STORIES, Math.round(n)));
+
+/** Lays a deck out: the variable stories spread evenly over the gaps between the fixed ones. */
+export function layout<T>(fixed: { intro: T; yapper: T; clock: T; vocab: T; finale: T }, v: T[]): T[] {
+  const a = Math.ceil(v.length / 3);
+  const b = a + Math.ceil((v.length - a) / 2);
+  return [fixed.intro, fixed.yapper, ...v.slice(0, a), fixed.clock, ...v.slice(a, b), fixed.vocab, ...v.slice(b), fixed.finale];
+}
 
 /**
- * 5 fixed slides + the `variable` most interesting stories for the mode, max 2
- * per group. Year over year always makes the cut when there is data for it.
+ * 5 fixed slides + the `variable` most interesting stories for the mode (6 to
+ * 20 slides in all, fewer when the chat runs out), max 2 per group while there
+ * are enough groups to go round. Year over year always makes the cut when there is data for it.
  */
-export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = 5): Wrapped {
+export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_STORIES - FIXED_STORIES): Wrapped {
   const ctx = buildCtx(chat, mode);
   const fits = (t: Tone) => mode === 'mix' || t === 'both' || t === mode;
   const pool = CANDIDATES.map((c) => c(ctx))
@@ -1511,19 +1530,18 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = 5): Wrapp
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
 
-  const picked = choose(pool, mode, ['yoy'], variable);
-  const v = picked;
+  const v = choose(pool, mode, ['yoy'], variable);
   const finale = mode === 'nice' ? duoFinale : roastFinale;
-  const slides = [
-    dress(ctx, intro(ctx)),
-    dress(ctx, yapper(ctx)),
-    ...v.slice(0, 2),
-    dress(ctx, clock(ctx)),
-    ...v.slice(2, 4),
-    dress(ctx, vocab(ctx)),
-    ...v.slice(4),
-    dress(ctx, finale(ctx, v)),
-  ];
+  const slides = layout(
+    {
+      intro: dress(ctx, intro(ctx)),
+      yapper: dress(ctx, yapper(ctx)),
+      clock: dress(ctx, clock(ctx)),
+      vocab: dress(ctx, vocab(ctx)),
+      finale: dress(ctx, finale(ctx, v)),
+    },
+    v,
+  );
   return { mode, slides: spreadThemes(slides), pool };
 }
 
@@ -1531,9 +1549,10 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = 5): Wrapp
  * The variable stories for a deck: `forced` ids first (when present), then the
  * best of the rest, at most 2 per group, split by tone as the mode's quota says.
  */
-export function choose(pool: Slide[], mode: Mode, forced: string[], variable: number): Slide[] {
+export function choose(pool: Slide[], mode: Mode, forced: string[], wanted: number): Slide[] {
+  const variable = clampVariable(wanted);
   // "both" stories count towards whichever side still has room.
-  const quota = { ...QUOTA[mode] };
+  const quota = quotaFor(mode, variable);
   const side = (s: Slide): 'nice' | 'roast' | null => {
     const t = s.tone ?? 'both';
     if (t !== 'both') return quota[t] > 0 ? t : null;

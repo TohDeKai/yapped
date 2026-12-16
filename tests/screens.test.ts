@@ -86,12 +86,43 @@ describe('mode picker', () => {
     expect(cards[0].textContent).toMatch(/Sayang/);
     expect(cards[1].textContent).toMatch(/Roast/);
     cards[1].click();
-    expect(onPick).toHaveBeenCalledWith('roast');
+    expect(onPick).toHaveBeenCalledWith('roast', 10);
   });
 
   it('says you can watch the other version at the end', () => {
     const el = renderModePicker({ who: 'Kai and Sam', year: 2026, onPick: vi.fn() });
     expect(el.textContent).toMatch(/other version at the end/);
+  });
+});
+
+describe('story count slider', () => {
+  const slider = (el: HTMLElement) => el.querySelector('input[type=range]') as HTMLInputElement;
+  const slide = (el: HTMLElement, n: number) => {
+    slider(el).value = String(n);
+    slider(el).dispatchEvent(new Event('input'));
+  };
+
+  it('goes from 6 to 20, starting at 10', () => {
+    const el = renderModePicker({ who: 'Kai and Sam', year: 2026, onPick: vi.fn() });
+    expect([slider(el).min, slider(el).max, slider(el).value]).toEqual(['6', '20', '10']);
+    expect(el.querySelector('.count-value')!.textContent).toBe('10');
+  });
+
+  it('sends the picked number with the vibe', () => {
+    const onPick = vi.fn();
+    const el = renderModePicker({ who: 'Kai and Sam', year: 2026, onPick });
+    slide(el, 15);
+    expect(el.querySelector('.count-value')!.textContent).toBe('15');
+    (el.querySelector('button.mode-card[data-mode=mix]') as HTMLButtonElement).click();
+    expect(onPick).toHaveBeenCalledWith('mix', 15);
+  });
+
+  it('says so when the chat has fewer stories than picked', () => {
+    const el = renderModePicker({ who: 'Kai and Sam', year: 2026, available: 13, onPick: vi.fn() });
+    const note = () => el.querySelector('.count-note')!.textContent;
+    expect(note()).toBe('');
+    slide(el, 16);
+    expect(note()).toMatch(/only has 13 stories/);
   });
 });
 

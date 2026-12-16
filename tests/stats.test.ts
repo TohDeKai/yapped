@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { parseExport } from '../src/engine/parse';
 import { SLIDE_MASCOT } from '../src/engine/mascots';
-import { CANDIDATES, buildCtx, fmtDuration, median, pickSlides, times } from '../src/engine/stats';
+import {
+  CANDIDATES,
+  DEFAULT_STORIES,
+  FIXED_STORIES,
+  MAX_STORIES,
+  MIN_STORIES,
+  buildCtx,
+  fmtDuration,
+  median,
+  pickSlides,
+  quotaFor,
+  times,
+} from '../src/engine/stats';
 import { STOPWORDS } from '../src/engine/text';
 import { ME, THEM, busyYear, exportOf, msg } from './fixtures';
 
@@ -102,6 +114,47 @@ describe('pickSlides', () => {
     const { slides } = pickSlides(tiny);
     expect(slides.length).toBeGreaterThanOrEqual(5);
     expect(slides.length).toBeLessThanOrEqual(10);
+  });
+});
+
+describe('deck length', () => {
+  it('makes as many stories as asked, from 6 to 20, when the chat has enough', () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    for (const total of [MIN_STORIES, 8, DEFAULT_STORIES, 14]) {
+      const { slides } = pickSlides(chat, 'mix', total - FIXED_STORIES);
+      expect(slides, String(total)).toHaveLength(total);
+      expect(slides[0].id).toBe('intro');
+      expect(slides.at(-1)!.id).toBe('finale');
+      expect(slides.filter((s) => s.fixed)).toHaveLength(FIXED_STORIES);
+    }
+  });
+
+  it('defaults to 10 and caps the range at 6 to 20', () => {
+    expect([MIN_STORIES, DEFAULT_STORIES, MAX_STORIES]).toEqual([6, 10, 20]);
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    expect(pickSlides(chat, 'mix', 99).slides.length).toBeLessThanOrEqual(MAX_STORIES);
+    expect(pickSlides(chat, 'mix', 0).slides.length).toBeGreaterThanOrEqual(MIN_STORIES);
+  });
+
+  it('stops at what the chat has when asked for more', () => {
+    const { slides, pool } = pickSlides(busy(), 'nice', MAX_STORIES - FIXED_STORIES);
+    expect(slides.length).toBe(Math.min(MAX_STORIES, FIXED_STORIES + pool.length));
+    expect(new Set(slides.map((s) => s.id)).size).toBe(slides.length);
+  });
+
+  it('spreads the extra stories between the fixed ones', () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const ids = pickSlides(chat, 'mix', 9)
+      .slides.map((s) => (s.fixed ? s.id : '.'))
+      .join(' ');
+    expect(ids).toBe('intro yapper . . . clock . . . vocab . . . finale');
+  });
+
+  it('keeps the mix split at about 40% sweet, 60% savage', () => {
+    expect(quotaFor('mix', 5)).toEqual({ nice: 2, roast: 3 });
+    expect(quotaFor('mix', 10)).toEqual({ nice: 4, roast: 6 });
+    expect(quotaFor('nice', 12)).toEqual({ nice: 12, roast: 0 });
+    expect(quotaFor('roast', 1)).toEqual({ nice: 0, roast: 1 });
   });
 });
 

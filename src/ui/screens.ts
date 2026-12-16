@@ -2,7 +2,7 @@
 // versions) and the laptop → phone hand-off. All copy goes in as text.
 
 import type { Mascot } from '../engine/mascots';
-import type { Mode } from '../engine/stats';
+import { DEFAULT_STORIES, MAX_STORIES, MIN_STORIES, type Mode } from '../engine/stats';
 import { el, mascotEl } from './slide';
 
 const LOCK_ICON =
@@ -238,10 +238,40 @@ export const MODE_INFO: Record<Mode, { name: string; line: string; mascot: Masco
 export interface ModePickerOptions {
   who: string; // "Kai and Mei", or the group's name
   year: number;
-  onPick: (mode: Mode) => void;
+  /** The most stories this chat can fill. Picking more shows a note. */
+  available?: number;
+  onPick: (mode: Mode, count: number) => void;
+}
+
+/** "How many stories?" A range input from 6 to 20, starting at 10. */
+function storyCount(available: number | undefined): { el: HTMLElement; value: () => number } {
+  const input = el('input', 'count-slider') as HTMLInputElement;
+  input.type = 'range';
+  input.min = String(MIN_STORIES);
+  input.max = String(MAX_STORIES);
+  input.step = '1';
+  input.value = String(DEFAULT_STORIES);
+  input.id = 'story-count';
+  const value = el('span', 'count-value', String(DEFAULT_STORIES));
+  const note = el('p', 'count-note');
+  note.setAttribute('aria-live', 'polite');
+  const label = el('label', 'count-label', 'How many stories? ', value);
+  label.setAttribute('for', input.id);
+  const update = () => {
+    const n = Number(input.value);
+    value.textContent = String(n);
+    input.style.setProperty('--fill', `${((n - MIN_STORIES) / (MAX_STORIES - MIN_STORIES)) * 100}%`);
+    note.textContent =
+      available !== undefined && n > available ? `This chat only has ${available} stories, so you'll get ${available}.` : '';
+  };
+  input.addEventListener('input', update);
+  update();
+  const hints = el('div', 'count-hints', el('span', '', 'Quick'), el('span', '', 'Classic'), el('span', '', 'Extra long'));
+  return { el: el('div', 'story-count', label, input, hints, note), value: () => Number(input.value) };
 }
 
 export function renderModePicker(o: ModePickerOptions): HTMLElement {
+  const count = storyCount(o.available);
   const cards = (['nice', 'roast', 'mix'] as Mode[]).map((m) => {
     const info = MODE_INFO[m];
     const b = el(
@@ -253,7 +283,7 @@ export function renderModePicker(o: ModePickerOptions): HTMLElement {
     ) as HTMLButtonElement;
     b.type = 'button';
     b.dataset.mode = m;
-    b.addEventListener('click', () => o.onPick(m));
+    b.addEventListener('click', () => o.onPick(m, count.value()));
     return b;
   });
   return el(
@@ -265,6 +295,7 @@ export function renderModePicker(o: ModePickerOptions): HTMLElement {
       'mode-main',
       el('div', 'eyebrow', 'PICK YOUR VIBE'),
       el('h1', 'mode-title', `How should we wrap ${o.who}'s ${o.year}?`),
+      count.el,
       el('div', 'mode-cards', ...cards),
       el('p', 'muted center', 'You can watch the other version at the end.'),
     ),

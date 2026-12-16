@@ -70,3 +70,66 @@ describe('group exports', () => {
     expect(() => parseAnyExport(groupOf([msg({ from: ME, at: '2026-01-01T10:00:00' })]), 2026)).toThrow(/two people/);
   });
 });
+
+describe('bots in groups', () => {
+  const ROSE = { name: 'Rose Bot', id: 'user90' };
+  const QUIZ = { name: 'Quizzy', id: 'user91' };
+  const raw = () => [
+    ...chatter(),
+    msg({ from: ROSE, at: '2026-03-02T10:00:00', text: 'Welcome!' }),
+    msg({ from: QUIZ, at: '2026-03-02T10:01:00', text: 'Pick one', extra: { inline_bot_buttons: [[{ type: 'callback', text: 'A' }]] } }),
+    msg({ from: QUIZ, at: '2026-03-02T10:02:00', text: 'Results' }),
+    // A person sharing a bot's message via inline mode is not a bot.
+    msg({
+      from: BEN,
+      at: '2026-03-02T10:03:00',
+      text: 'gif',
+      extra: { via_bot: '@gif', inline_bot_buttons: [[{ type: 'url', text: 'x' }]] },
+    }),
+  ];
+
+  it.each([
+    ['Rose Bot', true],
+    ['rose_bot', true],
+    ['QuizBot', true],
+    ['Bot', true],
+    ['Daily-bot', true],
+    ['Talbot', false],
+    ['Abbot', false],
+    ['Combot', false],
+    ['Bottle', false],
+  ])('only counts "bot" in a name when it stands out: %s → %s', (name, flagged) => {
+    const g = parseAnyExport(groupOf([...chatter(), msg({ from: { name, id: 'user92' }, at: '2026-03-02T10:00:00' })]), 2026);
+    if (!isGroup(g)) throw new Error('not a group');
+    expect(g.bots[g.members.indexOf(name)]).toBe(flagged);
+  });
+
+  it('flags likely bots: inline buttons, or a name ending in "bot"', () => {
+    const g = parseAnyExport(groupOf(raw()), 2026);
+    if (!isGroup(g)) throw new Error('not a group');
+    const flagged = g.members.filter((_, i) => g.bots[i]);
+    expect(flagged.sort()).toEqual(['Quizzy', 'Rose Bot']);
+  });
+
+  it('leaves members out and renumbers everything else', async () => {
+    const { withoutMembers } = await import('../src/engine/parse');
+    const g = parseAnyExport(groupOf([...raw(), service(ME, '2026-06-01T10:00:00', 'pin_message', { message_id: 1 })]), 2026);
+    if (!isGroup(g)) throw new Error('not a group');
+    const drop = g.members.map((_, i) => i).filter((i) => g.bots[i]);
+    const { chat, index } = withoutMembers(g, drop);
+    expect(chat.members).toEqual(['Mei', 'Kai', 'Ben', 'Sam']);
+    expect(chat.bots).toEqual([false, false, false, false]);
+    expect(chat.msgs).toHaveLength(8);
+    expect(chat.msgs.every((m) => m.who >= 0 && m.who < 4)).toBe(true);
+    expect(chat.pins).toEqual([0, 1, 0, 0]);
+    expect(index(g.members.indexOf('Kai'))).toBe(1);
+    expect(index(g.members.indexOf('Quizzy'))).toBe(-1);
+  });
+
+  it('refuses to leave fewer than two people', async () => {
+    const { withoutMembers } = await import('../src/engine/parse');
+    const g = parseAnyExport(groupOf(raw()), 2026);
+    if (!isGroup(g)) throw new Error('not a group');
+    expect(() => withoutMembers(g, g.members.map((_, i) => i).slice(1))).toThrow(/two people/);
+  });
+});

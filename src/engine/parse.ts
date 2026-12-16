@@ -191,7 +191,12 @@ export interface GroupChat {
   leaves: number;
   titleChanges: number;
   pins: number[]; // pinned messages per member
+  bots: boolean[]; // members that look like bots (the export doesn't say)
 }
+
+/** Bots send inline buttons; people only do via an inline bot (via_bot). */
+// "bot" counts only when it stands out: "Rose Bot", "rose_bot", "QuizBot", "Bot". Not "Talbot".
+const isBotName = (name: string) => /(?:^|[\s_.-])bot$/i.test(name) || /[a-z0-9]Bot$/.test(name);
 
 export const isGroup = (c: Chat | GroupChat): c is GroupChat => 'kind' in c && c.kind === 'group';
 
@@ -208,11 +213,12 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
   if (!root || !Array.isArray(root.messages)) {
     throw new ExportError("This doesn't look like a Telegram JSON export (no messages found).");
   }
-  const counts = new Map<string, { name: string; n: number }>();
+  const counts = new Map<string, { name: string; n: number; buttons: boolean }>();
   for (const m of root.messages as Raw[]) {
     if (m.type !== 'message' || !m.from_id) continue;
-    const e = counts.get(m.from_id) ?? { name: m.from ?? 'Deleted account', n: 0 };
+    const e = counts.get(m.from_id) ?? { name: m.from ?? 'Deleted account', n: 0, buttons: false };
     e.n++;
+    if (m.inline_bot_buttons && !m.via_bot) e.buttons = true;
     counts.set(m.from_id, e);
   }
   const ranked = [...counts.entries()].sort((a, b) => b[1].n - a[1].n);
@@ -266,6 +272,46 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
     leaves,
     titleChanges,
     pins,
+    bots: order.map((i) => ranked[i][1].buttons || isBotName(ranked[i][1].name.trim())),
+  };
+}
+
+/**
+ * The same group without some members (bots, usually): their messages, calls,
+ * pins and reactions go, and everyone left is ranked and numbered again.
+ * `index` maps an old member number to the new one, or -1 if left out.
+ */
+export function withoutMembers(chat: GroupChat, drop: number[]): { chat: GroupChat; index: (old: number) => number } {
+  const gone = new Set(drop);
+  const n = chat.members.map(() => 0);
+  for (const m of chat.msgs) n[m.who]++;
+  const order = chat.members
+    .map((_, i) => i)
+    .filter((i) => !gone.has(i))
+    .sort((a, b) => n[b] - n[a]);
+  if (order.length < 2) throw new ExportError('A group needs at least two people left after leaving out bots.');
+  const remap = new Map(order.map((old, i) => [old, i]));
+  const move = (ms: Msg[]) =>
+    ms
+      .filter((m) => remap.has(m.who))
+      .map((m) => ({
+        ...m,
+        who: remap.get(m.who)!,
+        reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })),
+      }));
+  const msgs = move(chat.msgs);
+  if (msgs.length === 0) throw new ExportError(`No messages from ${chat.year} in this chat.`);
+  return {
+    chat: {
+      ...chat,
+      members: order.map((i) => chat.members[i]),
+      msgs,
+      prev: move(chat.prev),
+      calls: chat.calls.filter((c) => remap.has(c.who)).map((c) => ({ ...c, who: remap.get(c.who)! })),
+      pins: order.map((i) => chat.pins[i]),
+      bots: order.map((i) => chat.bots[i]),
+    },
+    index: (old) => remap.get(old) ?? -1,
   };
 }
 

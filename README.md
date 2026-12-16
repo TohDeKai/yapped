@@ -25,7 +25,8 @@ npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix)
 
 ## How it flows
 
-- **Groups:** after the drop, an optional "Which one is you?" step, then the same modes. Stories
+- **Groups:** after the drop, an optional "Which one is you?" step (likely bots are pre-ticked to
+  leave out; anyone can be ticked or unticked), then the same modes. Stories
   are leaderboards: everyone in groups of up to 5, the top 3 in bigger ones (`src/engine/group.ts`).
 - **Laptop:** drop `result.json` → pick a mode → a QR code to watch on your phone (or "Watch here instead").
   The stats travel inside the link's `#` fragment, which browsers never send to a server.

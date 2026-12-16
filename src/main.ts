@@ -3,7 +3,7 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
 import './style.css';
-import { ExportError, isGroup, parseAnyExport, type Chat, type GroupChat } from './engine/parse';
+import { ExportError, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
 import { pickGroupSlides } from './engine/group';
 import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
 import { SITE_URL, WRAP_YEAR } from './config';
@@ -58,7 +58,20 @@ async function load(file: File) {
     const chat = parseAnyExport(JSON.parse(await file.text()), WRAP_YEAR);
     if (isGroup(chat)) {
       app.replaceChildren(
-        renderMemberPicker({ title: chat.title, year: chat.year, members: chat.members, onPick: (me) => pickMode(chat, me) }),
+        renderMemberPicker({
+          title: chat.title,
+          year: chat.year,
+          members: chat.members,
+          bots: chat.bots,
+          onPick: (me, leaveOut) => {
+            try {
+              const { chat: kept, index } = withoutMembers(chat, leaveOut);
+              pickMode(kept, me === undefined ? undefined : index(me));
+            } catch (e) {
+              landing(errorText(e));
+            }
+          },
+        }),
       );
       window.scrollTo(0, 0);
     } else pickMode(chat);

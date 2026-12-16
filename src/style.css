@@ -1625,9 +1625,18 @@ body.busy .drop {
 
 .btn.member:hover,
 .btn.member:focus-visible {
-  background: var(--mint);
-  color: var(--midnight);
+  border-color: var(--mint);
   outline: none;
+}
+
+.btn.member[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--midnight);
+}
+
+.btn.continue {
+  margin-top: 28px;
 }
 
 /* Leaderboards with 4+ rows (small groups) */

@@ -131,7 +131,8 @@ describe('member picker (groups)', () => {
   const bots = members.map((m) => m === 'Rose Bot');
   const opts = (onPick = vi.fn()) => ({ title: 'Kopi Gang', year: 2026, members, bots, onPick });
   const boxes = (el: HTMLElement) => [...el.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
-  const skip = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Skip')) as HTMLButtonElement;
+  const go = (el: HTMLElement) => el.querySelector('button.continue') as HTMLButtonElement;
+  const member = (el: HTMLElement, i: number) => el.querySelector(`button.member[data-who="${i}"]`) as HTMLButtonElement;
 
   it('lists up to 12 people to pick from, as text, leaving out likely bots', () => {
     const el = renderMemberPicker(opts());
@@ -160,12 +161,27 @@ describe('member picker (groups)', () => {
     expect(b.filter((x) => x.checked).map((x) => x.closest('label')!.textContent)).toEqual(['Rose Bot']);
   });
 
-  it('reports who you are and who to leave out', () => {
+  it('picking a name only selects it; Continue moves on', () => {
     const onPick = vi.fn();
     const el = renderMemberPicker(opts(onPick));
-    (el.querySelector('button.member[data-who="2"]') as HTMLButtonElement).click();
-    expect(onPick).toHaveBeenLastCalledWith(2, [3]);
-    skip(el).click();
+    expect(go(el).textContent).toBe('Continue without picking');
+    member(el, 2).click();
+    expect(onPick).not.toHaveBeenCalled();
+    expect(member(el, 2).getAttribute('aria-pressed')).toBe('true');
+    expect(go(el).textContent).toBe('Continue');
+    member(el, 4).click();
+    expect(member(el, 2).getAttribute('aria-pressed')).toBe('false');
+    go(el).click();
+    expect(onPick).toHaveBeenLastCalledWith(4, [3]);
+  });
+
+  it('tapping your name again unselects it', () => {
+    const onPick = vi.fn();
+    const el = renderMemberPicker(opts(onPick));
+    member(el, 2).click();
+    member(el, 2).click();
+    expect(go(el).textContent).toBe('Continue without picking');
+    go(el).click();
     expect(onPick).toHaveBeenLastCalledWith(undefined, [3]);
   });
 
@@ -175,17 +191,19 @@ describe('member picker (groups)', () => {
     const find = (name: string) => boxes(el).find((x) => x.closest('label')!.textContent === name)!;
     find('Rose Bot').click();
     find('Member 5').click();
-    skip(el).click();
+    go(el).click();
     expect(onPick).toHaveBeenLastCalledWith(undefined, [5]);
   });
 
-  it('never leaves you out', () => {
+  it('never leaves you out: ticking the person you picked unselects them', () => {
     const onPick = vi.fn();
     const el = renderMemberPicker(opts(onPick));
+    member(el, 2).click();
     boxes(el)
       .find((x) => x.closest('label')!.textContent === 'Member 2')!
       .click();
-    (el.querySelector('button.member[data-who="2"]') as HTMLButtonElement).click();
-    expect(onPick).toHaveBeenLastCalledWith(2, [3]);
+    expect(member(el, 2).hidden).toBe(true);
+    go(el).click();
+    expect(onPick).toHaveBeenLastCalledWith(undefined, [2, 3]);
   });
 });

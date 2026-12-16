@@ -123,7 +123,7 @@ describe('closeness (year over year)', () => {
     const d = yoyOf(twoYears(10, 4))!;
     expect(d.kicker).toBe('2025 vs 2026 · closeness');
     expect(d.big).toBe('-24%'); // messages −60% (counts double), the rest flat
-    expect(d.body).toBe('600 messages this year, vs 1,500 by the same day in 2025.');
+    expect(d.body).toBe('600 messages vs 1,500 by this day in 2025.');
   });
 
   it('graphs messages a day by month, last year against this year', () => {
@@ -249,7 +249,7 @@ describe('new stories', () => {
       const day = `2026-03-${String(d).padStart(2, '0')}`;
       raw.push(msg({ from: ME, at: `${day}T10:00:00` }), msg({ from: THEM, at: `${day}T10:01:00` }));
     }
-    expect(pool(raw).get('convo-killer')!.title).toMatch(/^Sam ended/);
+    expect(pool(raw).get('convo-killer')!.title).toBe('of your chats ended on Sam');
   });
 
   it('seen-zoned: questions that never got an answer within 12 hours', () => {
@@ -260,7 +260,9 @@ describe('new stories', () => {
       raw.push(msg({ from: THEM, at: `2026-04-${String(d).padStart(2, '0')}T22:00:00`, text: 'oh' }));
       void day;
     }
-    expect(pool(raw).get('seen-zoned')!.title).toMatch(/^Kai had 8 questions left hanging/);
+    const z = pool(raw).get('seen-zoned')!;
+    expect(z.big).toBe('8');
+    expect(z.title).toBe('questions from Kai never got an answer');
   });
 
   it('one-sided goodnights: goodnights that got nothing back', () => {
@@ -270,16 +272,21 @@ describe('new stories', () => {
       raw.push(msg({ from: THEM, at: `${day}T20:00:00`, text: 'eat already?' }));
       raw.push(msg({ from: ME, at: `${day}T23:00:00`, text: 'gn' }));
     }
-    expect(pool(raw).get('one-sided-gn')!.title).toMatch(/^Kai said goodnight 6 times/);
+    expect(pool(raw).get('one-sided-gn')!.big).toBe('6');
   });
 
-  it('goodnight streak: nights in a row with a goodnight', () => {
+  it('goodnights: a long run of nights shows up in the body', () => {
     const raw: unknown[] = [];
     for (let d = 1; d <= 5; d++) {
       const day = `2026-05-${String(d).padStart(2, '0')}`;
       raw.push(msg({ from: ME, at: `${day}T23:00:00`, text: 'gn' }), msg({ from: THEM, at: `${day}T23:01:00`, text: 'night night' }));
     }
-    expect(pool(raw).get('goodnight-streak')!.big).toBe('5 nights');
+    expect(pool(raw).get('goodnight')!.body).not.toMatch(/in a row/);
+    for (let d = 6; d <= 8; d++) {
+      const day = `2026-05-${String(d).padStart(2, '0')}`;
+      raw.push(msg({ from: ME, at: `${day}T23:00:00`, text: 'gn' }));
+    }
+    expect(pool(raw).get('goodnight')!.body).toBe('Once 8 nights in a row. Adorable.');
   });
 
   it('ghost month: the quietest month', () => {
@@ -290,20 +297,7 @@ describe('new stories', () => {
     expect(g.chart!.highlight).toBe(3);
   });
 
-  it('effort gap: one writes paragraphs, the other single words', () => {
-    const raw: unknown[] = [];
-    for (let d = 1; d <= 30; d++) {
-      const day = `2026-06-${String(d).padStart(2, '0')}`;
-      raw.push(msg({ from: ME, at: `${day}T10:00:00`, text: 'so today I went to the market and bought some fruit for us' }));
-      raw.push(msg({ from: THEM, at: `${day}T10:05:00`, text: 'nice' }));
-    }
-    expect(pool(raw, 'roast').get('effort-gap')!.title).toMatch(/^Kai writes \d+(\.\d)?× more per message/);
-  });
-
-  it('always there, best day and simp meter show up on a busy chat', () => {
-    const p = pool([...busyYear(2026)], 'nice');
-    expect(p.has('always-there')).toBe(true);
-    expect(p.has('best-day')).toBe(true);
+  it('simp meter shows up on a lopsided chat', () => {
     const r = pool([...steady(2026, 3)], 'roast');
     expect(r.get('simp')?.title ?? '').toMatch(/simp|Nobody/);
   });

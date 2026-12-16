@@ -37,8 +37,9 @@ export function mascotEl(name: Mascot, cls = 'mascot'): HTMLElement {
 function bigSize(text: string): number {
   const n = [...text].length;
   if (n <= 4) return 300;
-  if (n <= 7) return 230;
-  if (n <= 10) return 170;
+  if (n <= 6) return 230;
+  if (n <= 7) return 200;
+  if (n <= 10) return 150;
   if (n <= 14) return 130;
   return 104;
 }
@@ -183,8 +184,9 @@ function lists(s: Slide): HTMLElement | null {
 export function renderSlide(s: Slide, _index: number, year: number): HTMLElement {
   // A leaderboard of 4+ rows needs the room: it drops the giant number.
   const many = (s.bars?.length ?? 0) > 3;
-  const big = s.big && !many ? el('div', 'big', s.big) : null;
-  if (big) big.style.fontSize = `${bigSize(s.big!)}px`;
+  // Leaderboards need the room, so their big number shrinks, but it stays: many titles finish its sentence.
+  const big = s.big ? el('div', 'big', s.big) : null;
+  if (big) big.style.fontSize = `${many ? Math.min(bigSize(s.big!), 120) : bigSize(s.big!)}px`;
   const data = bars(s) ?? chart(s, year) ?? lists(s);
   const root = el(
     'div',

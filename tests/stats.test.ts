@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { parseExport } from '../src/engine/parse';
 import { SLIDE_MASCOT } from '../src/engine/mascots';
 import {
-  CANDIDATES,
   DEFAULT_STORIES,
   FIXED_STORIES,
   MAX_STORIES,
@@ -14,7 +13,6 @@ import {
   quotaFor,
   times,
 } from '../src/engine/stats';
-import { STOPWORDS } from '../src/engine/text';
 import { ME, THEM, busyYear, exportOf, msg } from './fixtures';
 
 const busy = () => parseExport(exportOf(busyYear()), 2026);
@@ -207,21 +205,6 @@ describe('list slides', () => {
       }
       if (l.emoji) expect(l.items.map((i) => i.text)).not.toContain(l.emoji.text);
     }
-  });
-
-  it('signature words: the word and its count share one row, and it is never a filler word', () => {
-    const chat = parseExport(
-      exportOf([
-        ...Array.from({ length: 6 }, (_, i) => msg({ from: ME, at: `2026-02-0${i + 1}T10:00:00`, text: 'for the shiok' })),
-        ...Array.from({ length: 6 }, (_, i) => msg({ from: THEM, at: `2026-02-0${i + 1}T10:05:00`, text: 'and the bojio' })),
-      ]),
-      2026,
-    );
-    const ctx = buildCtx(chat);
-    const sig = CANDIDATES.map((c) => c(ctx)).find((d) => d?.id === 'signature')!;
-    expect(sig).toBeTruthy();
-    expect(sig.lists!.map((l) => l.items)).toEqual([[{ text: 'shiok', count: '6×' }], [{ text: 'bojio', count: '6×' }]]);
-    for (const l of sig.lists!) for (const it of l.items) expect(STOPWORDS.has(it.text)).toBe(false);
   });
 
   it('finale: the year in review is an unranked list of label and value rows', () => {

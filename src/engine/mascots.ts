@@ -19,7 +19,14 @@ export type Mascot =
   | 'magnet'
   | 'ice'
   | 'stonks'
-  | 'crash';
+  | 'crash'
+  | 'jiangshi'
+  | 'micdrop'
+  | 'mrt'
+  | 'chick'
+  | 'ondeh'
+  | 'selfie'
+  | 'trophy';
 
 export type Theme = 'mint' | 'blue' | 'pink' | 'kaya' | 'chilli' | 'purple' | 'midnight';
 
@@ -42,6 +49,13 @@ export const MASCOT_THEME: Record<Mascot, Theme> = {
   ice: 'midnight',
   stonks: 'midnight',
   crash: 'kaya',
+  jiangshi: 'pink',
+  micdrop: 'mint',
+  mrt: 'kaya',
+  chick: 'blue',
+  ondeh: 'pink',
+  selfie: 'mint',
+  trophy: 'purple',
 };
 
 export const SLIDE_MASCOT: Record<string, Mascot> = {
@@ -52,22 +66,17 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'night-owl': 'owl',
   'reply-speed': 'tick',
   'first-texter': 'tick',
-  questions: 'tick',
-  threader: 'tick',
   'left-on-read': 'sloth',
   'dry-texter': 'sloth',
   'laugh-meter': 'durian',
   stickers: 'gremlin',
-  forwards: 'gremlin',
   photos: 'gremlin',
   'voice-notes': 'uncle',
-  'video-notes': 'uncle',
   calls: 'uncle',
   'cold-war': 'ghost',
   perfectionist: 'ghost',
   streak: 'calendar',
   'peak-month': 'calendar',
-  weekday: 'calendar',
   'chaos-day': 'calendar',
   'caps-lock': 'chilli',
   singlish: 'chilli',
@@ -76,7 +85,6 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   sorry: 'prata',
   goodnight: 'prata',
   reactions: 'prata',
-  signature: 'book',
   logistics: 'kopi',
   essayist: 'book',
   'double-texter': 'kopi',
@@ -85,41 +93,39 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'reply-then-now': 'crash',
   'who-drifted': 'crash',
   'day-one': 'calendar',
-  'always-there': 'tick',
-  comeback: 'yappy',
-  'goodnight-streak': 'prata',
-  'best-day': 'durian',
   simp: 'chilli',
-  'convo-killer': 'ghost',
+  'convo-killer': 'micdrop',
   'seen-zoned': 'sloth',
-  'effort-gap': 'kopi',
   'ghost-month': 'ghost',
   'one-sided-gn': 'owl',
+  'fake-goodnight': 'owl',
+  reaching: 'mrt',
+  makan: 'chick',
+  '3am-essay': 'book',
+  birthday: 'ondeh',
+  'me-me-me': 'selfie',
+  necromancer: 'jiangshi',
+  'meme-lord': 'trophy',
   'g-intro': 'yappy',
   'g-yappers': 'yappy',
   'g-vocab': 'book',
   'g-finale': 'yappy',
-  'g-you': 'yappy',
   'g-lurker': 'ghost',
   'g-reviver': 'tick',
-  'g-killer': 'ghost',
-  'g-main-character': 'chilli',
+  'g-killer': 'micdrop',
+  'g-main-character': 'selfie',
   'g-ignored': 'sloth',
   'g-duo': 'prata',
   'g-hype': 'prata',
-  'g-audience': 'durian',
   'g-laughs': 'durian',
   'g-night': 'owl',
   'g-stickers': 'gremlin',
   'g-voice': 'uncle',
-  'g-photos': 'gremlin',
-  'g-forwards': 'gremlin',
   'g-singlish': 'chilli',
   'g-pottymouth': 'pottymouth',
   'g-planning': 'kopi',
   'g-calls': 'uncle',
   'g-renamed': 'chilli',
-  'g-pins': 'kopi',
   'g-comings': 'ghost',
   'g-dead': 'ghost',
   'g-peak-month': 'calendar',
@@ -129,4 +135,8 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'g-what-changed': 'stonks',
   'g-mia': 'crash',
   'g-rising': 'stonks',
+  'g-late': 'mrt',
+  'g-tagged': 'magnet',
+  'g-fame': 'trophy',
+  'g-necromancer': 'jiangshi',
 };

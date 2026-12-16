@@ -18,7 +18,10 @@ import {
   layout,
   fmtDay,
   fmtDuration,
+  lateness,
+  median,
   pct,
+  revivals,
   sat,
   secs,
   spreadThemes,
@@ -148,6 +151,13 @@ function intro(ctx: GroupCtx): GDraft {
   };
 }
 
+/** Where you rank, when you picked yourself. */
+function youLine(ctx: GroupCtx): string | undefined {
+  if (ctx.me === undefined) return undefined;
+  const rank = [...ctx.count].sort((a, b) => b - a).indexOf(ctx.count[ctx.me]) + 1;
+  return `You're #${rank} of ${ctx.n}.${ctx.roast && rank === 1 ? ' Let others talk.' : ''}`;
+}
+
 function yappers(ctx: GroupCtx): GDraft {
   const t = top(ctx.count);
   const share = pct(ctx.count[t], ctx.msgs.length);
@@ -163,7 +173,9 @@ function yappers(ctx: GroupCtx): GDraft {
     score: 1,
     kicker: 'Top yappers',
     title,
-    body: ctx.roast && share >= 30 ? `Everyone else combined: ${100 - share}%.` : `${ctx.name(t)} sent ${share}% of all messages.`,
+    body:
+      youLine(ctx) ??
+      (ctx.roast && share >= 30 ? `Everyone else combined: ${100 - share}%.` : `${ctx.name(t)} sent ${share}% of all messages.`),
     bars: board(ctx, ctx.count),
   };
 }
@@ -251,7 +263,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
           { text: 'messages', count: fmt(total) },
           { text: 'people talking', count: fmt(ctx.n) },
           ...picked
-            .filter((s) => !s.fixed && s.big && s.id !== 'g-you')
+            .filter((s) => !s.fixed && s.big)
             .slice(0, 2)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
@@ -261,21 +273,6 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
 }
 
 // ---------- variable ----------
-
-const you: GCandidate = (ctx) => {
-  if (ctx.me === undefined) return null;
-  const rank = [...ctx.count].sort((a, b) => b - a).indexOf(ctx.count[ctx.me]) + 1;
-  return {
-    id: 'g-you',
-    group: 'you',
-    fixed: false,
-    score: 1,
-    kicker: 'Your year in the group',
-    big: `#${rank}`,
-    title: `You're #${rank} of ${ctx.n} yappers`,
-    body: `${fmt(ctx.count[ctx.me])} messages, ${pct(ctx.count[ctx.me], ctx.msgs.length)}% of the chat.${ctx.roast && rank === 1 ? ' Let others talk.' : ''}`,
-  };
-};
 
 const lurker: GCandidate = (ctx) => {
   if (ctx.n < 3) return null;
@@ -289,7 +286,7 @@ const lurker: GCandidate = (ctx) => {
     kicker: 'The lurker',
     big: fmt(ctx.count[low]),
     title: ctx.roast ? `${ctx.name(low)}, are you even in this group?` : `${ctx.name(low)} is the quiet one`,
-    body: `Only ${fmt(ctx.count[low])} message${ctx.count[low] === 1 ? '' : 's'} all year, ${(share * 100).toFixed(1)}% of the chat.`,
+    body: `Just ${(share * 100).toFixed(1)}% of the chat, all year.`,
   };
 };
 
@@ -303,7 +300,7 @@ const reviver: GCandidate = (ctx) => {
     score: 0.25 + lead(ctx.starts) * 0.6,
     kicker: 'Chat reviver',
     big: fmt(ctx.starts[t]),
-    title: `${ctx.name(t)} brought the chat back from the dead ${times(ctx.starts[t])}`,
+    title: `times ${ctx.name(t)} revived a dead chat`,
     body: 'Someone has to start it.',
     bars: board(ctx, ctx.starts),
   };
@@ -319,7 +316,7 @@ const killer: GCandidate = (ctx) => {
     score: 0.25 + lead(ctx.enders) * 0.6,
     kicker: 'Conversation killer',
     big: fmt(ctx.enders[t]),
-    title: `${ctx.name(t)}'s messages ended ${fmt(ctx.enders[t])} conversations`,
+    title: `conversations died on ${ctx.name(t)}'s message`,
     body: 'Then, silence.',
     bars: board(ctx, ctx.enders),
   };
@@ -367,7 +364,7 @@ const ignored: GCandidate = (ctx) => {
     score: 0.2 + sat(rate[t], 30) * 0.6,
     kicker: 'Left on read',
     big: `${rate[t]}%`,
-    title: `${ctx.name(t)} gets ignored ${rate[t]}% of the time`,
+    title: `of ${ctx.name(t)}'s messages get left on read`,
     body: 'No reply for 2 hours or more. Tough crowd.',
     bars: board(ctx, rate, (x) => `${x}%`),
   };
@@ -396,10 +393,8 @@ const duo: GCandidate = (ctx) => {
     score: 0.25 + sat(share * (ctx.n - 1), 2) * 0.6,
     kicker: 'The duo',
     big: fmt(best[1]),
-    title: ctx.roast
-      ? `${ctx.name(a)} and ${ctx.name(b)}: get a room (or a DM)`
-      : `${ctx.name(a)} and ${ctx.name(b)}: the duo inside the group`,
-    body: `${fmt(best[1])} back-and-forths between the two of them.`,
+    title: ctx.roast ? `${ctx.name(a)} and ${ctx.name(b)}: get a DM` : `${ctx.name(a)} and ${ctx.name(b)}: the duo inside the group`,
+    body: 'Back-and-forths, just between the two of them.',
   };
 };
 
@@ -415,30 +410,8 @@ const hype: GCandidate = (ctx) => {
     score: 0.2 + sat(sum(c), 60) * 0.3 + lead(c) * 0.4,
     kicker: 'Hype person',
     big: fmt(c[t]),
-    title: `${ctx.name(t)} reacted to ${fmt(c[t])} messages`,
+    title: `messages ${ctx.name(t)} reacted to`,
     body: 'Every group needs a cheerleader.',
-    bars: board(ctx, c),
-  };
-};
-
-const audience: GCandidate = (ctx) => {
-  const c = new Array(ctx.n).fill(0);
-  for (let i = 0; i < ctx.msgs.length; i++) {
-    const m = ctx.msgs[i];
-    for (let j = i + 1; j < Math.min(i + 4, ctx.msgs.length) && secs(ctx.msgs[j]) - secs(m) < 300; j++)
-      if (ctx.msgs[j].who !== m.who && laughsIn(ctx.msgs[j].text).length) c[m.who]++;
-  }
-  if (sum(c) < 10) return null;
-  const t = top(c);
-  return {
-    id: 'g-audience',
-    group: 'humour',
-    fixed: false,
-    score: 0.3 + lead(c) * 0.5,
-    kicker: 'Funniest person',
-    big: fmt(c[t]),
-    title: `${ctx.name(t)} made the group laugh ${times(c[t])}`,
-    body: 'Laughs within 5 minutes of their message.',
     bars: board(ctx, c),
   };
 };
@@ -454,8 +427,8 @@ const laughs: GCandidate = (ctx) => {
     fixed: false,
     score: 0.2 + sat(sum(c) / Math.max(ctx.text.length, 1), 0.15) * 0.4 + lead(c) * 0.3,
     kicker: 'The laugh-o-meter',
-    big: fmt(sum(c)),
-    title: `${ctx.name(t)} laughed ${times(c[t])}`,
+    big: fmt(c[t]),
+    title: `times ${ctx.name(t)} laughed this year`,
     body: 'The easiest audience in the group.',
     bars: board(ctx, c),
   };
@@ -472,14 +445,14 @@ const night: GCandidate = (ctx) => {
     score: 0.2 + sat(sum(c) / ctx.msgs.length, 0.1) * 0.6,
     kicker: 'After midnight',
     big: fmt(sum(c)),
-    title: `${fmt(sum(c))} messages between midnight and 5am`,
-    body: ctx.roast ? `${ctx.name(t)} is the main culprit. Go to sleep, all of you.` : `${ctx.name(t)} keeps the night shift company.`,
+    title: 'messages between midnight and 5am',
+    body: ctx.roast ? `${ctx.name(t)} is the main culprit. Sleep, all of you.` : `${ctx.name(t)} keeps the night shift company.`,
     bars: board(ctx, c),
   };
 };
 
 const media =
-  (id: string, kicker: string, pred: (m: Msg) => boolean, min: number, line: (who: string, n: number) => string): GCandidate =>
+  (id: string, kicker: string, pred: (m: Msg) => boolean, min: number, line: (who: string) => string): GCandidate =>
   (ctx) => {
     const c = perMember(ctx, pred);
     if (sum(c) < min) return null;
@@ -490,8 +463,8 @@ const media =
       fixed: false,
       score: 0.2 + sat(sum(c) / ctx.msgs.length, 0.06) * 0.4 + lead(c) * 0.3,
       kicker,
-      big: fmt(sum(c)),
-      title: line(ctx.name(t), c[t]),
+      big: fmt(c[t]),
+      title: line(ctx.name(t)),
       bars: board(ctx, c),
     };
   };
@@ -500,28 +473,14 @@ const stickers = media(
   'Sticker king',
   (m) => m.kind === 'sticker',
   10,
-  (w, n) => `${w} sent ${fmt(n)} stickers`,
+  (w) => `stickers from ${w}`,
 );
 const voice = media(
   'g-voice',
   'Voice note uncle',
   (m) => m.kind === 'voice',
   5,
-  (w, n) => `${w} sent ${fmt(n)} voice notes. Podcast when?`,
-);
-const photos = media(
-  'g-photos',
-  'Group photographer',
-  (m) => m.kind === 'photo',
-  10,
-  (w, n) => `${w} shared ${fmt(n)} photos`,
-);
-const forwards = media(
-  'g-forwards',
-  'Forward thinking',
-  (m) => m.forwarded,
-  10,
-  (w, n) => `${w} forwarded ${fmt(n)} things. Chain messages included.`,
+  (w) => `voice notes from ${w}. Podcast when?`,
 );
 
 const singlish: GCandidate = (ctx) => {
@@ -568,7 +527,7 @@ const pottymouth: GCandidate = (ctx) => {
     kicker: 'Pottymouth of the group',
     big: `"${censor(word)}"`,
     title: `${ctx.name(t)} swore ${times(c[t])}`,
-    body: `The group said "${censor(word)}" ${times(n)}. ` + (ctx.roast ? 'This chat needs a swear jar.' : 'Very expressive bunch.'),
+    body: `The group said "${censor(word)}" ${times(n)}. ` + (ctx.roast ? 'Swear jar, anyone?' : 'Very expressive bunch.'),
     bars: board(ctx, c),
   };
 };
@@ -583,7 +542,7 @@ const planning: GCandidate = (ctx) => {
     score: 0.2 + sat(n / Math.max(ctx.text.length, 1), 0.2) * 0.6,
     kicker: 'Planning committee',
     big: fmt(n),
-    title: `${fmt(n)} "when are we meeting"s`,
+    title: '"when are we meeting"s',
     body: 'Results: unclear.',
   };
 };
@@ -599,7 +558,7 @@ const calls: GCandidate = (ctx) => {
     score: 0.2 + sat(total / HOUR, 5) * 0.6,
     kicker: 'Voice chats',
     big: fmtDuration(total),
-    title: `${cs.length === 1 ? 'One voice chat' : `${cs.length} voice chats`}, ${fmtDuration(total)} in total`,
+    title: cs.length === 1 ? 'in one voice chat' : `over ${cs.length} voice chats`,
     body: 'Like a podcast, but nobody prepared.',
   };
 };
@@ -614,25 +573,8 @@ const renamed: GCandidate = (ctx) => {
     score: 0.25 + sat(n, 6) * 0.6,
     kicker: 'Identity crisis',
     big: fmt(n),
-    title: `Renamed ${times(n)} this year`,
+    title: n === 1 ? 'rename this year' : 'renames this year',
     body: ctx.roast ? 'Commit to a name, please.' : 'Still finding yourselves.',
-  };
-};
-
-const pins: GCandidate = (ctx) => {
-  const c = ctx.chat.pins;
-  if (sum(c) < 3) return null;
-  const t = top(c);
-  return {
-    id: 'g-pins',
-    group: 'events',
-    fixed: false,
-    score: 0.15 + sat(sum(c), 15) * 0.5,
-    kicker: 'Pinned',
-    big: fmt(sum(c)),
-    title: `${fmt(sum(c))} pinned messages`,
-    body: `${ctx.name(t)} is the group's librarian.`,
-    bars: board(ctx, c),
   };
 };
 
@@ -647,7 +589,7 @@ const comings: GCandidate = (ctx) => {
       score: 0.3 + sat(leaves, 3) * 0.5,
       kicker: 'Comings and goings',
       big: fmt(leaves),
-      title: leaves === 1 ? 'Someone left this year' : `${fmt(leaves)} people left this year`,
+      title: leaves === 1 ? 'person left this year' : 'people left this year',
       body: "We don't talk about it.",
     };
   }
@@ -659,7 +601,7 @@ const comings: GCandidate = (ctx) => {
     score: 0.25 + sat(joins, 3) * 0.5,
     kicker: 'New faces',
     big: fmt(joins),
-    title: joins === 1 ? 'One new face this year' : `${fmt(joins)} new faces this year`,
+    title: joins === 1 ? 'new face this year' : 'new faces this year',
     body: 'Welcome to the chaos.',
   };
 };
@@ -771,7 +713,7 @@ const yoy: GCandidate = (ctx) => {
     kicker: `${year - 1} vs ${year} · closeness`,
     big: `${c.score >= 0 ? '+' : ''}${Math.round(c.score * 100)}%`,
     title: ctx.roast ? tier.roast : tier.nice,
-    body: `${fmt(ctx.msgs.length)} messages this year, vs ${fmt(ctx.prev.length)} by the same day in ${year - 1}.`,
+    body: `${fmt(ctx.msgs.length)} messages vs ${fmt(ctx.prev.length)} by this day in ${year - 1}.`,
     chart: trendChart(ctx.prev, ctx.msgs),
   };
 };
@@ -820,7 +762,7 @@ const mia: GCandidate = (ctx) => {
     score: 0.3 + sat(drop[w], 20) * 0.6,
     kicker: 'Who went MIA',
     big: `${then[w]}% → ${now[w]}%`,
-    title: `${ctx.name(w)} went from ${then[w]}% of the chat to ${now[w]}%`,
+    title: `${ctx.name(w)} went quiet this year`,
     body: 'Last seen: recently. Last typed: not so much.',
     bars: yearBars(ctx, then[w], now[w]),
   };
@@ -840,14 +782,83 @@ const rising: GCandidate = (ctx) => {
     score: 0.3 + sat(gain[w], 20) * 0.6,
     kicker: 'Rising star',
     big: `+${gain[w]} pts`,
-    title: `${ctx.name(w)} went from ${then[w]}% to ${now[w]}%`,
-    body: 'Found their voice this year.',
+    title: `${ctx.name(w)} found their voice`,
+    body: `From ${then[w]}% of the chat to ${now[w]}%.`,
     bars: yearBars(ctx, then[w], now[w]),
   };
 };
 
+const late: GCandidate = (ctx) => {
+  const waits = lateness(ctx.msgs, ctx.n);
+  const med = waits.map((w) => (w.length >= 2 ? median(w) : 0));
+  if (med.filter((x) => x > 0).length < 2) return null;
+  const t = top(med);
+  return {
+    id: 'g-late',
+    group: 'people',
+    fixed: false,
+    score: 0.35 + sat(med[t] / 60, 30) * 0.5,
+    kicker: 'Always late',
+    big: fmtDuration(med[t]),
+    title: `${ctx.name(t)} is always late`,
+    body: ctx.roast ? '"Reaching" means "still at home".' : 'Worth the wait, probably.',
+    bars: board(ctx, med, fmtDuration),
+  };
+};
+
+const tagged: GCandidate = (ctx) => {
+  const c = new Array(ctx.n).fill(0);
+  for (const m of ctx.msgs) for (const w of m.tagged ?? []) c[w]++;
+  if (sum(c) < 5) return null;
+  const t = top(c);
+  return {
+    id: 'g-tagged',
+    group: 'people',
+    fixed: false,
+    score: 0.25 + sat(c[t], 30) * 0.4 + lead(c) * 0.3,
+    kicker: 'Most tagged',
+    big: fmt(c[t]),
+    title: `times someone tagged ${ctx.name(t)}`,
+    body: ctx.roast ? `${ctx.name(t)}, check the chat.` : 'Everyone needs them for something.',
+    bars: board(ctx, c),
+  };
+};
+
+const fame: GCandidate = (ctx) => {
+  // The message with the most reactions. Count-only: never quote it.
+  let best: Msg | undefined;
+  for (const m of ctx.msgs) if (!best || m.reactions.length > best.reactions.length) best = m;
+  if (!best || best.reactions.length < 5) return null;
+  return {
+    id: 'g-fame',
+    group: 'affection',
+    fixed: false,
+    score: 0.3 + sat(best.reactions.length / ctx.n, 0.6) * 0.5,
+    kicker: 'Hall of fame',
+    big: fmt(best.reactions.length),
+    title: `reactions on ${ctx.name(best.who)}'s best message`,
+    body: `Posted ${fmtDay(best.day)}. We won't quote it.`,
+  };
+};
+
+const necromancer: GCandidate = (ctx) => {
+  const { c, oldest } = revivals(ctx.msgs, ctx.n);
+  if (sum(c) < 3) return null;
+  const t = top(c);
+  return {
+    id: 'g-necromancer',
+    group: 'time',
+    fixed: false,
+    score: 0.25 + sat(c[t], 10) * 0.4 + lead(c) * 0.2,
+    kicker: 'Necromancer',
+    big: fmt(c[t]),
+    title: `times ${ctx.name(t)} replied to a days-old message`,
+    body: `Oldest revival: ${Math.round(oldest[t] / 86400)} days later.`,
+    bars: board(ctx, c),
+  };
+};
+
 export const GROUP_CANDIDATES: GCandidate[] = [
-  you,
   lurker,
   reviver,
   killer,
@@ -855,19 +866,15 @@ export const GROUP_CANDIDATES: GCandidate[] = [
   ignored,
   duo,
   hype,
-  audience,
   laughs,
   night,
   stickers,
   voice,
-  photos,
-  forwards,
   singlish,
   pottymouth,
   planning,
   calls,
   renamed,
-  pins,
   comings,
   dead,
   peakMonth,
@@ -877,10 +884,13 @@ export const GROUP_CANDIDATES: GCandidate[] = [
   whatChanged,
   mia,
   rising,
+  late,
+  tagged,
+  fame,
+  necromancer,
 ];
 
 export const GROUP_TONE: Record<string, Tone> = {
-  'g-you': 'both',
   'g-lurker': 'both',
   'g-reviver': 'nice',
   'g-killer': 'roast',
@@ -888,19 +898,15 @@ export const GROUP_TONE: Record<string, Tone> = {
   'g-ignored': 'roast',
   'g-duo': 'both',
   'g-hype': 'nice',
-  'g-audience': 'nice',
   'g-laughs': 'nice',
   'g-night': 'both',
   'g-stickers': 'both',
   'g-voice': 'both',
-  'g-photos': 'both',
-  'g-forwards': 'roast',
   'g-singlish': 'nice',
   'g-pottymouth': 'both',
   'g-planning': 'roast',
   'g-calls': 'nice',
   'g-renamed': 'both',
-  'g-pins': 'nice',
   'g-comings': 'both',
   'g-dead': 'roast',
   'g-peak-month': 'nice',
@@ -910,6 +916,10 @@ export const GROUP_TONE: Record<string, Tone> = {
   'g-what-changed': 'both',
   'g-mia': 'roast',
   'g-rising': 'nice',
+  'g-late': 'both',
+  'g-tagged': 'both',
+  'g-fame': 'nice',
+  'g-necromancer': 'roast',
 };
 
 function dress(ctx: GroupCtx, d: GDraft): Slide {
@@ -930,7 +940,7 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
     .filter((d): d is GDraft => d !== null && fits(GROUP_TONE[d.id]))
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
-  const v = choose(pool, mode, ['g-yoy', 'g-what-changed', 'g-you'], variable);
+  const v = choose(pool, mode, ['g-yoy', 'g-what-changed'], variable);
   const { lead, rest } = splitLead(v);
   const slides = layout(
     {

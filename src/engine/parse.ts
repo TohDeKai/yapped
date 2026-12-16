@@ -9,6 +9,7 @@ export interface Msg {
   ts: Date;
   day: string; // YYYY-MM-DD in the exporter's local time
   hour: number; // 0-23, local
+  minute: number; // 0-59, local
   weekday: number; // 0 = Sunday
   month: number; // 0-11
   text: string;
@@ -19,6 +20,8 @@ export interface Msg {
   edited: boolean;
   forwarded: boolean;
   reactions: { emoji: string; by: number }[];
+  /** Groups: members this message @-mentions, by index. */
+  tagged?: number[];
 }
 
 export interface Call {
@@ -113,7 +116,23 @@ interface Read {
 }
 
 /** Messages from `year` and the year before, for the people `whoOf` knows. */
-function readMessages(all: Raw[], whoOf: (id: string | undefined) => number, year?: number): Read {
+/** Who a message @-mentions: a "mention_name" carries the user id, an "@username" goes through `byUsername`. */
+function tagsOf(m: Raw, whoOf: (id: string | undefined) => number, byUsername: (u: string) => number): number[] {
+  const parts: Raw[] = Array.isArray(m.text) ? m.text.filter((p: unknown) => typeof p === 'object' && p) : [];
+  const out = new Set<number>();
+  for (const p of parts) {
+    const w =
+      p.type === 'mention_name' && p.user_id != null
+        ? whoOf(`user${p.user_id}`)
+        : p.type === 'mention'
+          ? byUsername(String(p.text ?? ''))
+          : -1;
+    if (w >= 0) out.add(w);
+  }
+  return [...out];
+}
+
+function readMessages(all: Raw[], whoOf: (id: string | undefined) => number, year?: number, byUsername?: (u: string) => number): Read {
   const targetYear = year ?? Math.max(...all.map((m) => localYear(m.date)));
   const msgs: Msg[] = [];
   const prev: Msg[] = [];
@@ -155,6 +174,7 @@ function readMessages(all: Raw[], whoOf: (id: string | undefined) => number, yea
       ts: tsOf(m),
       day,
       hour: Number(local.slice(11, 13)),
+      minute: Number(local.slice(14, 16)) || 0,
       weekday: new Date(day + 'T12:00:00Z').getUTCDay(),
       month: Number(local.slice(5, 7)) - 1,
       text: textOf(m),
@@ -165,6 +185,7 @@ function readMessages(all: Raw[], whoOf: (id: string | undefined) => number, yea
       edited: Boolean(m.edited),
       forwarded: Boolean(m.forwarded_from),
       reactions,
+      ...(byUsername ? { tagged: tagsOf(m, (id) => (id === m.from_id ? -1 : whoOf(id)), byUsername) } : {}),
     });
   }
   const byTime = (a: Msg, b: Msg) => a.ts.getTime() - b.ts.getTime();
@@ -227,7 +248,14 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
   if (ranked.length < 2) throw new ExportError('This group needs messages from at least two people.');
   const ids = new Map(ranked.map(([id], i) => [id, i]));
   const whoOf = (id: string | undefined) => (id ? (ids.get(id) ?? -1) : -1);
-  const read = readMessages(root.messages as Raw[], whoOf, year);
+  // The export has no usernames, so "@zed_lim" counts for the one member whose first name is in it.
+  const firsts = ranked.map(([, e]) => e.name.toLowerCase().match(/\p{L}+/u)?.[0] ?? '');
+  const byUsername = (u: string) => {
+    const handle = u.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const hits = firsts.flatMap((f, i) => (f.length >= 3 && handle.includes(f) ? [i] : []));
+    return hits.length === 1 ? hits[0] : -1;
+  };
+  const read = readMessages(root.messages as Raw[], whoOf, year, byUsername);
 
   // Re-rank by this year's messages, so the leaderboards and indexes agree.
   const n = ranked.map(() => 0);
@@ -245,6 +273,7 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
         ...m,
         who: remap.get(m.who)!,
         reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })),
+        ...(m.tagged ? { tagged: m.tagged.filter((w) => remap.has(w)).map((w) => remap.get(w)!) } : {}),
       }));
 
   let joins = 0,
@@ -300,6 +329,7 @@ export function withoutMembers(chat: GroupChat, drop: number[]): { chat: GroupCh
         ...m,
         who: remap.get(m.who)!,
         reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })),
+        ...(m.tagged ? { tagged: m.tagged.filter((w) => remap.has(w)).map((w) => remap.get(w)!) } : {}),
       }));
   const msgs = move(chat.msgs);
   if (msgs.length === 0) throw new ExportError(`No messages from ${chat.year} in this chat.`);

@@ -34,7 +34,8 @@ export interface Slide {
   big?: string; // a giant number or emoji
   body?: string;
   bars?: Bar[];
-  chart?: { kind: 'hours' | 'months'; values: number[]; highlight: number };
+  /** hours / months: one series, `highlight` marks a bar. trend: this year (`values`) over last year (`prev`), by month. */
+  chart?: { kind: 'hours' | 'months' | 'trend'; values: number[]; highlight: number; prev?: number[] };
   lists?: SlideList[];
 }
 
@@ -42,6 +43,8 @@ export interface Slide {
 export interface ListRow {
   text: string;
   count?: string;
+  /** Last year vs this year, drawn as a tiny pair of bars. */
+  spark?: [number, number];
 }
 
 export interface SlideList {
@@ -1082,8 +1085,28 @@ const yoy: Candidate = (ctx) => {
     big: signed(c.score),
     title: ctx.roast ? tier.roast : tier.nice,
     body: `${fmt(now)} messages this year, vs ${fmt(before)} by the same day in ${year - 1}.`,
+    chart: trendChart(ctx.prev, ctx.msgs),
   };
 };
+
+/**
+ * Messages a day, month by month, last year vs this year, January to this
+ * year's last month. Per day, so the unfinished last month isn't a fake drop.
+ */
+export function trendChart(prev: Msg[], now: Msg[]): NonNullable<Slide['chart']> {
+  const lastDay = now.at(-1)?.day ?? `${new Date().getFullYear()}-12-31`;
+  const months = Number(lastDay.slice(5, 7));
+  const year = Number(lastDay.slice(0, 4));
+  const days = Array.from({ length: months }, (_, m) =>
+    m === months - 1 ? Number(lastDay.slice(8, 10)) : new Date(Date.UTC(year, m + 1, 0)).getUTCDate(),
+  );
+  const perDay = (msgs: Msg[]) => {
+    const c = new Array(months).fill(0);
+    for (const m of msgs) if (m.month < months) c[m.month]++;
+    return c.map((x, m) => Math.round((10 * x) / days[m]) / 10);
+  };
+  return { kind: 'trend', values: perDay(now), prev: perDay(prev), highlight: -1 };
+}
 
 const CHANGE_TITLES: Record<Verdict, [string, string]> = {
   closer: ['Here’s the proof', 'The receipts'],
@@ -1104,7 +1127,7 @@ const whatChanged: Candidate = (ctx) => {
     group: 'yoy',
     fixed: false,
     score: 1,
-    mascot: YOY_TIERS.find((t) => c.score >= t.min)!.mascot,
+    mascot: c.score >= 0 ? 'stonks' : 'crash',
     kicker: `What changed since ${year - 1}`,
     title: CHANGE_TITLES[v][ctx.roast ? 1 : 0],
     lists: [{ who: `${year - 1} → ${year}, same dates`, ranked: false, items: rows }],

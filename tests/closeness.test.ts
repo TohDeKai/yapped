@@ -100,9 +100,17 @@ describe('what changed', () => {
   it('lists the biggest moves first and leaves out flat ones', () => {
     const c = closeness(chat(2025, { every: 2, gap: 600 }), chat(2026, { gap: 120, hour: 1 }), 2)!;
     const rows = changeRows(c);
-    expect(rows[0]).toEqual({ count: '↑ 10×+', text: 'more late-night yaps' }); // 0 → 400, floored at 10
-    expect(rows[1]).toEqual({ count: '↑ 5×', text: 'faster replies' });
+    expect(rows[0]).toMatchObject({ count: '↑ 10×+', text: 'more late-night yaps' }); // 0 → 400, floored at 10
+    expect(rows[1]).toMatchObject({ count: '↑ 5×', text: 'faster replies' });
     expect(rows.map((r) => r.text)).not.toContain('more even effort');
+  });
+
+  it('gives each row a before/after pair, longer = closer', () => {
+    const c = closeness(chat(2025, { every: 2, gap: 600 }), chat(2026, { gap: 120 }), 2)!;
+    const rows = changeRows(c);
+    expect(rows.find((r) => r.text === 'more messages')!.spark).toEqual([200, 400]);
+    const [then, now] = rows.find((r) => r.text === 'faster replies')!.spark;
+    expect(now).toBeGreaterThan(then); // 10 min → 2 min: this year's bar is longer
   });
 
   it('says what dropped', () => {

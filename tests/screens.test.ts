@@ -151,7 +151,9 @@ describe('member picker (groups)', () => {
   it('never leaves you out', () => {
     const onPick = vi.fn();
     const el = renderMemberPicker(opts(onPick));
-    boxes(el).find((x) => x.closest('label')!.textContent === 'Member 2')!.click();
+    boxes(el)
+      .find((x) => x.closest('label')!.textContent === 'Member 2')!
+      .click();
     (el.querySelector('button.member[data-who="2"]') as HTMLButtonElement).click();
     expect(onPick).toHaveBeenLastCalledWith(2, [3]);
   });

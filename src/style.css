@@ -1594,4 +1594,6 @@ body.busy .drop {
   text-decoration: line-through;
 }
 
-.leave-out input { accent-color: var(--chilli); }
+.leave-out input {
+  accent-color: var(--chilli);
+}

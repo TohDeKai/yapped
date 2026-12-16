@@ -194,9 +194,9 @@ export interface GroupChat {
   bots: boolean[]; // members that look like bots (the export doesn't say)
 }
 
-/** Bots send inline buttons; people only do via an inline bot (via_bot). Bot names usually end in "bot". */
+/** Bots send inline buttons; people only do via an inline bot (via_bot). */
 // "bot" counts only when it stands out: "Rose Bot", "rose_bot", "QuizBot", "Bot". Not "Talbot".
-const isBotName = (name: string) => /(?:^|[\s_.\-])bot$/i.test(name) || /[a-z0-9]Bot$/.test(name);
+const isBotName = (name: string) => /(?:^|[\s_.-])bot$/i.test(name) || /[a-z0-9]Bot$/.test(name);
 
 export const isGroup = (c: Chat | GroupChat): c is GroupChat => 'kind' in c && c.kind === 'group';
 
@@ -285,13 +285,20 @@ export function withoutMembers(chat: GroupChat, drop: number[]): { chat: GroupCh
   const gone = new Set(drop);
   const n = chat.members.map(() => 0);
   for (const m of chat.msgs) n[m.who]++;
-  const order = chat.members.map((_, i) => i).filter((i) => !gone.has(i)).sort((a, b) => n[b] - n[a]);
+  const order = chat.members
+    .map((_, i) => i)
+    .filter((i) => !gone.has(i))
+    .sort((a, b) => n[b] - n[a]);
   if (order.length < 2) throw new ExportError('A group needs at least two people left after leaving out bots.');
   const remap = new Map(order.map((old, i) => [old, i]));
   const move = (ms: Msg[]) =>
     ms
       .filter((m) => remap.has(m.who))
-      .map((m) => ({ ...m, who: remap.get(m.who)!, reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })) }));
+      .map((m) => ({
+        ...m,
+        who: remap.get(m.who)!,
+        reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })),
+      }));
   const msgs = move(chat.msgs);
   if (msgs.length === 0) throw new ExportError(`No messages from ${chat.year} in this chat.`);
   return {

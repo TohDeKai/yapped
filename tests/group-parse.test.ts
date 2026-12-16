@@ -80,12 +80,24 @@ describe('bots in groups', () => {
     msg({ from: QUIZ, at: '2026-03-02T10:01:00', text: 'Pick one', extra: { inline_bot_buttons: [[{ type: 'callback', text: 'A' }]] } }),
     msg({ from: QUIZ, at: '2026-03-02T10:02:00', text: 'Results' }),
     // A person sharing a bot's message via inline mode is not a bot.
-    msg({ from: BEN, at: '2026-03-02T10:03:00', text: 'gif', extra: { via_bot: '@gif', inline_bot_buttons: [[{ type: 'url', text: 'x' }]] } }),
+    msg({
+      from: BEN,
+      at: '2026-03-02T10:03:00',
+      text: 'gif',
+      extra: { via_bot: '@gif', inline_bot_buttons: [[{ type: 'url', text: 'x' }]] },
+    }),
   ];
 
   it.each([
-    ['Rose Bot', true], ['rose_bot', true], ['QuizBot', true], ['Bot', true], ['Daily-bot', true],
-    ['Talbot', false], ['Abbot', false], ['Combot', false], ['Bottle', false],
+    ['Rose Bot', true],
+    ['rose_bot', true],
+    ['QuizBot', true],
+    ['Bot', true],
+    ['Daily-bot', true],
+    ['Talbot', false],
+    ['Abbot', false],
+    ['Combot', false],
+    ['Bottle', false],
   ])('only counts "bot" in a name when it stands out: %s → %s', (name, flagged) => {
     const g = parseAnyExport(groupOf([...chatter(), msg({ from: { name, id: 'user92' }, at: '2026-03-02T10:00:00' })]), 2026);
     if (!isGroup(g)) throw new Error('not a group');

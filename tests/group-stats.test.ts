@@ -137,3 +137,13 @@ describe('group stories', () => {
     expect(pool(g, 'nice').get('g-rising')!.title).toMatch(/^Zed went from \d+% to \d+%$/);
   });
 });
+
+describe('group pottymouth', () => {
+  it('crowns the group potty mouth and censors the favourite word', () => {
+    const extra = Array.from({ length: 12 }, (_, i) => msg({ from: BEN, at: `2026-11-${String(i + 1).padStart(2, '0')}T10:00:00`, text: 'knn why so late' }));
+    const g = parseGroupExport(groupOf([...groupYear(), ...extra]), 2026);
+    const s = pool(g, 'roast').get('g-pottymouth')!;
+    expect(s.big).toBe('"k**"');
+    expect(s.title).toBe('Ben swore 12 times');
+  });
+});

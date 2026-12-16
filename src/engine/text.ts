@@ -36,6 +36,36 @@ export const SINGLISH = new Set([
   'den', 'onz', 'bojio', 'gg',
 ]);
 
+// Swear words, English plus Singlish/Hokkien. Each pattern maps spelling
+// variants to one root so "fk", "fking" and "fuckkk" all count as "fuck".
+const SWEARS: [RegExp, string][] = [
+  [/^(?:f+u+c*k+(?:ing|in|ed|er|ers|s|face|head|wit)?|fk+(?:ing|in|ed|er)?|fck+(?:ing|in|ed|er)?)$/, 'fuck'],
+  [/^(?:wtf+|stfu|gtfo|fml|omfg)$/, ''],
+  [/^(?:sh+i+t+(?:s|ty|ting|ted|head|hole|show)?|sh1t|shite|bullshit)$/, 'shit'],
+  [/^(?:bitch\w*|biatch)$/, 'bitch'],
+  [/^(?:ass|asshole\w*|arse|arsehole|dumbass|jackass)$/, 'ass'],
+  [/^(?:damn\w*|dammit|goddamn\w*)$/, 'damn'],
+  [/^(?:bastard\w*|dick|dickhead\w*|crap|crappy|piss\w*|wanker|twat|cunt\w*)$/, ''],
+  [/^(?:knn|kanina\w*|kani)$/, 'knn'],
+  [/^(?:cb|ccb|chibai|cibai|nbcb|nabei)$/, 'cb'],
+  [/^(?:lanjiao|lj|kns|pukimak|puki)$/, ''],
+];
+
+/** Swear words in a message, as their root words (for counting favourites). */
+export function swearsIn(text: string): string[] {
+  const out: string[] = [];
+  for (const w of words(text)) {
+    for (const [re, root] of SWEARS) if (re.test(w)) { out.push(root || w); break; }
+  }
+  return out;
+}
+
+/** "fuck" -> "f***", so the slide can show the word without spelling it out. */
+export function censor(word: string): string {
+  const chars = [...word];
+  return chars.length <= 1 ? word : chars[0] + '*'.repeat(chars.length - 1);
+}
+
 export const DRY_REPLIES = new Set([
   'ok', 'okay', 'k', 'kk', 'okie', 'oki', 'okk', 'okkk', 'okok', 'ya', 'yaa', 'ye', 'yea', 'yeah',
   'nice', 'ic', 'oh', 'o', 'hmm', 'mhm', 'cool', 'sure', 'noted', 'ok g', 'ok la', 'okay la',

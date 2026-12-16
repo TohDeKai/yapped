@@ -8,7 +8,7 @@ import {
   bump, choose, clock, fmt, fmtDay, fmtDuration, pct, sat, secs, spreadThemes, sum, times, topOf,
   type Bar, type Draft, type Mode, type Slide, type Tone, type Wrapped,
 } from './stats';
-import { SINGLISH, STOPWORDS, emojisIn, laughsIn, words } from './text';
+import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words } from './text';
 
 /** Groups up to this size show everyone on a leaderboard; bigger ones show the top 3. */
 export const SMALL_GROUP = 5;
@@ -399,6 +399,23 @@ const singlish: GCandidate = (ctx) => {
   };
 };
 
+const pottymouth: GCandidate = (ctx) => {
+  const c = new Array(ctx.n).fill(0);
+  const fav = new Map<string, number>();
+  for (const m of ctx.text) for (const w of swearsIn(m.text)) { c[m.who]++; bump(fav, w); }
+  if (sum(c) < 10) return null;
+  const [word, n] = topOf(fav, 1)[0];
+  const t = top(c);
+  return {
+    id: 'g-pottymouth', group: 'humour', fixed: false, score: 0.25 + sat(sum(c), 80) * 0.4 + lead(c) * 0.3,
+    kicker: 'Pottymouth of the group',
+    big: `"${censor(word)}"`,
+    title: `${ctx.name(t)} swore ${times(c[t])}`,
+    body: `The group said "${censor(word)}" ${times(n)}. ` + (ctx.roast ? 'This chat needs a swear jar.' : 'Very expressive bunch.'),
+    bars: board(ctx, c),
+  };
+};
+
 const planning: GCandidate = (ctx) => {
   const n = ctx.text.filter((m) => LOGISTICS.test(m.text)).length;
   if (n < 15) return null;
@@ -602,7 +619,7 @@ const rising: GCandidate = (ctx) => {
 
 export const GROUP_CANDIDATES: GCandidate[] = [
   you, lurker, reviver, killer, mainCharacter, ignored, duo, hype, audience, laughs, night,
-  stickers, voice, photos, forwards, singlish, planning, calls, renamed, pins, comings, dead,
+  stickers, voice, photos, forwards, singlish, pottymouth, planning, calls, renamed, pins, comings, dead,
   peakMonth, chaosDay, streak, yoy, mia, rising,
 ];
 
@@ -623,6 +640,7 @@ export const GROUP_TONE: Record<string, Tone> = {
   'g-photos': 'both',
   'g-forwards': 'roast',
   'g-singlish': 'nice',
+  'g-pottymouth': 'both',
   'g-planning': 'roast',
   'g-calls': 'nice',
   'g-renamed': 'both',

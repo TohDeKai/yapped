@@ -3,7 +3,7 @@
 
 export type Mascot =
   | 'yappy' | 'kopi' | 'owl' | 'tick' | 'sloth' | 'durian' | 'gremlin'
-  | 'uncle' | 'ghost' | 'calendar' | 'chilli' | 'prata';
+  | 'uncle' | 'ghost' | 'calendar' | 'chilli' | 'prata' | 'pottymouth' | 'book';
 
 export type Theme = 'mint' | 'blue' | 'pink' | 'kaya' | 'chilli' | 'purple' | 'midnight';
 
@@ -20,13 +20,15 @@ export const MASCOT_THEME: Record<Mascot, Theme> = {
   calendar: 'chilli',
   chilli: 'kaya',
   prata: 'blue',
+  pottymouth: 'kaya',
+  book: 'pink',
 };
 
 export const SLIDE_MASCOT: Record<string, Mascot> = {
   intro: 'yappy',
   yapper: 'yappy',
   finale: 'yappy',
-  vocab: 'kopi',
+  vocab: 'book',
   'night-owl': 'owl',
   'reply-speed': 'tick',
   'first-texter': 'tick',
@@ -49,13 +51,14 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'chaos-day': 'calendar',
   'caps-lock': 'chilli',
   singlish: 'chilli',
+  pottymouth: 'pottymouth',
   love: 'prata',
   sorry: 'prata',
   goodnight: 'prata',
   reactions: 'prata',
-  signature: 'kopi',
+  signature: 'book',
   logistics: 'kopi',
-  essayist: 'kopi',
+  essayist: 'book',
   'double-texter': 'kopi',
   yoy: 'yappy', // swapped per verdict
   'reply-then-now': 'sloth',
@@ -73,7 +76,7 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'one-sided-gn': 'owl',
   'g-intro': 'yappy',
   'g-yappers': 'yappy',
-  'g-vocab': 'kopi',
+  'g-vocab': 'book',
   'g-finale': 'yappy',
   'g-you': 'yappy',
   'g-lurker': 'ghost',
@@ -91,6 +94,7 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'g-photos': 'gremlin',
   'g-forwards': 'gremlin',
   'g-singlish': 'chilli',
+  'g-pottymouth': 'pottymouth',
   'g-planning': 'kopi',
   'g-calls': 'uncle',
   'g-renamed': 'chilli',

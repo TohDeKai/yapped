@@ -81,7 +81,9 @@ for (let i = 0; i < ids.length; i++) {
   const issues = await page.evaluate(async (i) => {
     const { renderSlide } = await import('/src/ui/slide.ts');
     const n = renderSlide(window.__slides[i], i, 2026);
-    n.querySelectorAll('*').forEach((e) => (e.style.animation = 'none'));
+    n.querySelectorAll('*').forEach((e) => {
+      e.style.animation = 'none';
+    });
     document.body.replaceChildren(n);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const out = [];

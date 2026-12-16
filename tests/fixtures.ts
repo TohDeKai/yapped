@@ -50,7 +50,10 @@ export function exportOf(messages: unknown[], extra: Record<string, unknown> = {
 export function busyYear(year = 2026, days = 120) {
   const out: unknown[] = [];
   let seed = 7;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   const lines = [
     'HAHAHA',
     'ok',
@@ -110,7 +113,10 @@ export function groupOf(messages: unknown[], extra: Record<string, unknown> = {}
 export function groupYear(year = 2026, days = 120) {
   const out: unknown[] = [];
   let seed = 11;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   const people = [ME, ME, ME, ME, ME, THEM, THEM, THEM, THEM, MEI, MEI, MEI, BEN, BEN, ZED];
   const lines = [
     'HAHAHA',

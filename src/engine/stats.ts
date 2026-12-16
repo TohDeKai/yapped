@@ -312,7 +312,7 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
     { name: 'The Midnight Philosophers', line: 'Sleep is a suggestion.', score: night * 4 },
     { name: 'The Comedy Duo', line: 'Half your messages are just laughing. Iconic.', score: laughRate * 2.2 },
     { name: 'The Lovebirds', line: 'Disgustingly cute. Get a room (you probably have one).', score: love * 25 },
-    { name: 'The Speedrunners', line: 'Replies so fast it should be illegal.', score: isNaN(reply) ? 0 : sat(90 / reply, 1) },
+    { name: 'The Speedrunners', line: 'Replies so fast it should be illegal.', score: Number.isNaN(reply) ? 0 : sat(90 / reply, 1) },
     { name: 'The Podcast & The Listener', line: 'One talks, one listens. It works.', score: imbalance(...ctx.count) * 2.2 },
     { name: 'The Sticker Gremlins', line: 'Words are optional.', score: stickers * 6 },
     { name: 'The Logistics Department', line: '"Where are you?" "Reaching." Repeat 300 times.', score: logistics * 6 },
@@ -392,7 +392,7 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     {
       name: 'Dry spell',
       line: 'So many "ok"s, so little effort. Prescription: use more than two letters.',
-      score: dry * 8 + (isNaN(reply) ? 0 : sat(reply / HOUR, 2) * 0.5),
+      score: dry * 8 + (Number.isNaN(reply) ? 0 : sat(reply / HOUR, 2) * 0.5),
     },
     {
       name: 'Ghosting arc',

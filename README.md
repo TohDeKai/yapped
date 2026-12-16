@@ -17,6 +17,8 @@ npm install
 npm run dev          # local dev server (http://localhost:5173)
 npm test             # unit tests (Vitest)
 npm run typecheck
+npm run lint         # Biome
+npm run format       # fix formatting (CI runs format:check)
 npm run build        # static site in dist/, host anywhere
 npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix) in the terminal
 ```

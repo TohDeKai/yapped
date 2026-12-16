@@ -336,22 +336,31 @@ export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
   // Everyone flagged as a bot, then the most active people, each once.
   const listed = [...new Set([...flagged, ...idx.slice(0, MAX_MEMBERS_SHOWN)])];
   const checks = new Map<number, HTMLInputElement>();
-  const leaveOut = (me?: number) => listed.filter((i) => checks.get(i)!.checked && i !== me);
+  const leaveOut = (me?: number) => listed.filter((i) => checks.get(i)!.checked && i !== me).sort((a, b) => a - b);
+  let picked: number | undefined;
 
   // "You" options follow the ticks: the most active people who aren't ticked, up to 12.
   const candidates = [...new Set([...idx.slice(0, MAX_MEMBERS_SHOWN + flagged.length), ...flagged])].sort((a, b) => a - b);
   const people = candidates.map((i) => {
-    const b = button(o.members[i], 'member', () => o.onPick(i, leaveOut(i)));
+    const b = button(o.members[i], 'member', () => {
+      picked = picked === i ? undefined : i; // tap again to unselect
+      refresh();
+    });
     b.dataset.who = String(i);
     return b;
   });
+  const next = button('', 'primary big continue', () => o.onPick(picked, leaveOut(picked)));
   const refresh = () => {
+    if (picked !== undefined && checks.get(picked)?.checked) picked = undefined; // ticked = left out, so not you
     let shown = 0;
     candidates.forEach((i, k) => {
       const show = !checks.get(i)?.checked && shown < MAX_MEMBERS_SHOWN;
       people[k].hidden = !show;
       if (show) shown++;
+      if (!show && picked === i) picked = undefined;
+      people[k].setAttribute('aria-pressed', String(picked === i));
     });
+    next.textContent = picked === undefined ? 'Continue without picking' : 'Continue';
   };
 
   const rows = listed.map((i) => {
@@ -374,7 +383,6 @@ export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
       el('h1', 'mode-title', 'Which one is you?'),
       el('p', 'hero-sub', 'Optional. We’ll mark you on the leaderboards and add a slide about your year in the group.'),
       el('div', 'members', ...people),
-      button('Skip, just show the group', 'link-btn', () => o.onPick(undefined, leaveOut())),
       el(
         'section',
         'leave-outs',
@@ -382,6 +390,7 @@ export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
         el('p', 'muted', 'We ticked the ones that look like bots. Untick anyone who isn’t. Ticked members are left out of every slide.'),
         el('div', 'leave-list', ...rows),
       ),
+      next,
     ),
   );
 }

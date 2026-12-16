@@ -10,9 +10,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "stats": "tsx scripts/preview-stats.ts"
+    "stats": "tsx scripts/preview-stats.ts",
+    "lint": "biome lint --error-on-warnings",
+    "format": "biome format --write",
+    "format:check": "biome format"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^26.6.12",
     "@types/qrcode": "^1.5.6",
     "jsdom": "^31.3.0",

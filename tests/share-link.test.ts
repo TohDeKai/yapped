@@ -62,7 +62,12 @@ describe('story links (watch on your phone)', () => {
 
   it('carries group decks with 5-person leaderboards', async () => {
     const g = parseGroupExport(groupOf(groupYear()), 2026);
-    const s = { year: 2026, mode: 'roast' as const, slides: pickGroupSlides(g, 'roast').slides, alts: { nice: pickGroupSlides(g, 'nice').slides } };
+    const s = {
+      year: 2026,
+      mode: 'roast' as const,
+      slides: pickGroupSlides(g, 'roast').slides,
+      alts: { nice: pickGroupSlides(g, 'nice').slides },
+    };
     expect(s.slides[1].bars).toHaveLength(5);
     const back = (await decodeStory(await encodeStory(s)))!;
     expect(back).not.toBeNull();

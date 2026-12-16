@@ -56,7 +56,14 @@ describe('list slides', () => {
     bars: undefined,
     body: undefined,
     lists: [
-      { who: 'Kai', items: [{ text: 'yall', count: '42' }, { text: 'thanks', count: '7' }], emoji: { text: '😭', count: '12' } },
+      {
+        who: 'Kai',
+        items: [
+          { text: 'yall', count: '42' },
+          { text: 'thanks', count: '7' },
+        ],
+        emoji: { text: '😭', count: '12' },
+      },
       { who: 'Sam', items: [{ text: 'hahahahahahahahaha', count: '3' }] },
     ],
   };
@@ -80,7 +87,11 @@ describe('list slides', () => {
   });
 
   it('renders an unranked list without numbers', () => {
-    const el = renderSlide({ ...vocab, lists: [{ who: 'Your year', ranked: false, items: [{ text: 'messages', count: '157' }] }] }, 0, 2026);
+    const el = renderSlide(
+      { ...vocab, lists: [{ who: 'Your year', ranked: false, items: [{ text: 'messages', count: '157' }] }] },
+      0,
+      2026,
+    );
     expect(el.querySelector('.list ol')).toBeNull();
     expect(el.querySelector('.list ul > li')!.textContent).toBe('157messages');
   });

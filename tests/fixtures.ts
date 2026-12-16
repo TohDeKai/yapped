@@ -50,8 +50,24 @@ export function exportOf(messages: unknown[], extra: Record<string, unknown> = {
 export function busyYear(year = 2026, days = 120) {
   const out: unknown[] = [];
   let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const lines = ['HAHAHA', 'ok', 'where are you?', 'reaching', 'lol', 'miss you', 'sorry', 'gn', 'alr lah', 'BOWLING', 'can also', 'what time u reaching btw?'];
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const lines = [
+    'HAHAHA',
+    'ok',
+    'where are you?',
+    'reaching',
+    'lol',
+    'miss you',
+    'sorry',
+    'gn',
+    'alr lah',
+    'BOWLING',
+    'can also',
+    'what time u reaching btw?',
+  ];
   for (let d = 0; d < days; d++) {
     const day = new Date(Date.UTC(year, 0, 1 + d * 2)).toISOString().slice(0, 10);
     const n = 5 + Math.floor(rand() * 20);
@@ -97,9 +113,25 @@ export function groupOf(messages: unknown[], extra: Record<string, unknown> = {}
 export function groupYear(year = 2026, days = 120) {
   const out: unknown[] = [];
   let seed = 11;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
   const people = [ME, ME, ME, ME, ME, THEM, THEM, THEM, THEM, MEI, MEI, MEI, BEN, BEN, ZED];
-  const lines = ['HAHAHA', 'ok', 'where are we meeting?', 'reaching', 'lol', 'gn', 'alr lah', 'who is in?', 'can', 'HAHAHAHA so funny', 'what time ah', 'see you all'];
+  const lines = [
+    'HAHAHA',
+    'ok',
+    'where are we meeting?',
+    'reaching',
+    'lol',
+    'gn',
+    'alr lah',
+    'who is in?',
+    'can',
+    'HAHAHAHA so funny',
+    'what time ah',
+    'see you all',
+  ];
   for (let d = 0; d < days; d++) {
     const day = new Date(Date.UTC(year, 0, 1 + d * 2)).toISOString().slice(0, 10);
     const n = 6 + Math.floor(rand() * 25);

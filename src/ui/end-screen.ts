@@ -45,14 +45,18 @@ function thumb(slide: Slide, index: number, year: number, hidden: boolean, actio
 
 export function renderEndScreen(state: EndScreenState, h: EndScreenHandlers): HTMLElement {
   const shown = state.visible.map((s, i) =>
-    thumb(s, i, state.year, false, [
-      button('Share', 'primary small', () => h.onShare(s, i)),
-      state.canHide(s.id) ? button('Hide', 'ghost small', () => h.onHide(s.id)) : null,
-    ].filter((x): x is HTMLButtonElement => x !== null)),
+    thumb(
+      s,
+      i,
+      state.year,
+      false,
+      [
+        button('Share', 'primary small', () => h.onShare(s, i)),
+        state.canHide(s.id) ? button('Hide', 'ghost small', () => h.onHide(s.id)) : null,
+      ].filter((x): x is HTMLButtonElement => x !== null),
+    ),
   );
-  const hidden = state.hidden.map((s, i) =>
-    thumb(s, i, state.year, true, [button('Unhide', 'ghost small', () => h.onUnhide(s.id))]),
-  );
+  const hidden = state.hidden.map((s, i) => thumb(s, i, state.year, true, [button('Unhide', 'ghost small', () => h.onUnhide(s.id))]));
 
   return el(
     'section',

@@ -29,10 +29,12 @@ const stamp = (d: Date) =>
 
 class Writer {
   out: Raw[] = [];
+  /** Replies to write once the year is done: [time, who, text, message replied to]. */
+  later: [number, Person, string, number][] = [];
   private id = 1;
   constructor(private rand: () => number) {}
 
-  msg(from: Person, at: Date, text: string, extra: Raw = {}): Raw {
+  msg(from: Person, at: Date, text: string | (string | Raw)[], extra: Raw = {}): Raw {
     const m = {
       id: this.id++,
       type: 'message',
@@ -61,6 +63,12 @@ class Writer {
       text_entities: [],
       ...extra,
     });
+  }
+
+  /** Writes the replies queued in `later`. */
+  flush() {
+    for (const [t, who, text, to] of this.later) this.msg(who, new Date(t), text, { reply_to_message_id: to });
+    this.later = [];
   }
 
   pick<T>(xs: T[]): T {
@@ -112,6 +120,8 @@ const MORTY_LINES = [
   'thanks',
   'is that safe?',
 ];
+const NIGHT_ESSAY =
+  'cannot sleep because I keep thinking about the council of ricks and whether any of them ever had a grandson who said no to an adventure and what happened to that morty and whether he is ok now';
 const ESSAY =
   'ok so I need to explain what happened in the garage because nobody believes me and honestly I do not believe me either but the thing on the workbench started talking and then it asked for a snack and then it asked for a lawyer';
 
@@ -180,10 +190,42 @@ export function rickAndMorty(withLastYear = true): Raw {
         w.msg(MORTY, new Date(day.getTime() + 22 * 3600_000), 'did you take my homework into another dimension?');
         w.msg(RICK, new Date(day.getTime() + 34 * 3600_000), 'maybe');
       }
+      if (busy) {
+        const at = (h: number, m = 0) => new Date(day.getTime() + (h * 60 + m) * 60_000);
+        // Goodnight, then one more thing.
+        if (d % 10 === 0) w.msg(MORTY, at(23, 55), 'wait one more thing');
+        // "Reaching": Rick takes his time, Morty doesn't.
+        if (d % 9 === 3) {
+          w.msg(RICK, at(17, 0), 'otw');
+          w.msg(MORTY, at(17, 5), 'omw');
+          w.msg(MORTY, at(17, 14), 'reached');
+          w.msg(RICK, at(17, 48), 'here');
+        }
+        // Food talk.
+        if (d % 3 === 1) {
+          w.msg(MORTY, at(7, 30), 'makan?');
+          w.msg(RICK, at(7, 31), 'chicken rice lah');
+        }
+        if (d % 4 === 2) w.msg(MORTY, at(7, 0), 'i think i need a break, my brain hurts and i am tired');
+        // A meme that lands.
+        if (d % 8 === 4) {
+          w.msg(RICK, at(6, 0), '', { photo: 'photos/meme.jpg' });
+          w.msg(MORTY, at(6, 2), 'HAHAHAHA');
+        }
+        // Replying to something from days ago.
+        if (d % 30 === 12) {
+          const old = w.msg(MORTY, at(6, 30), 'remember the pickle thing?');
+          w.later.push([at(6, 30).getTime() + 4 * 86400_000, RICK, 'never speak of it again', old.id as number]);
+        }
+        if (d === 77) w.msg(MORTY, at(3, 12), NIGHT_ESSAY);
+        if (d === 95) w.msg(MORTY, at(0, 0), 'HAPPY BIRTHDAY RICK!!');
+        if (d === 250) w.msg(RICK, at(15, 47), 'hbd morty');
+      }
       if (d % 45 === 10)
         w.service(rand() < 0.5 ? RICK : MORTY, new Date(t + 600_000), 'phone_call', { duration_seconds: 300 + Math.floor(rand() * 2400) });
     }
   }
+  w.flush();
   w.out.sort((a, b) => Number(a.date_unixtime) - Number(b.date_unixtime));
   return { name: RICK.name, type: 'personal_chat', id: 1, messages: w.out };
 }
@@ -250,6 +292,32 @@ export function smithFamily(withLastYear = true): Raw {
       }
       // Jerry's messages die in the chat.
       if (busy && d % 5 === 0) w.msg(JERRY, new Date(t + 6 * 3600_000), 'anyone want to see my new putter?');
+      if (busy) {
+        const at = (h: number, m = 0) => new Date(day.getTime() + (h * 60 + m) * 60_000);
+        // Jerry is always late; Summer isn't.
+        if (d % 10 === 3) {
+          w.msg(JERRY, at(7, 0), 'otw');
+          w.msg(SUMMER, at(7, 5), 'omw');
+          w.msg(SUMMER, at(7, 20), 'reached');
+          w.msg(JERRY, at(7, 55), 'here');
+        }
+        // Everyone tags Jerry.
+        if (d % 6 === 1)
+          w.msg(w.pick([SUMMER, RICK, BETH]), at(8, 0), [{ type: 'mention_name', text: 'Jerry', user_id: 105 }, ' the bins']);
+        if (d % 30 === 15) {
+          const old = w.msg(SUMMER, at(8, 30), 'who ate my yoghurt');
+          w.later.push([at(8, 30).getTime() + 5 * 86400_000, JERRY, 'sorry', old.id as number]);
+        }
+        if (d === 300) {
+          const by = (p: Person) => ({ from: p.name, from_id: p.id });
+          w.msg(MORTY, at(8, 45), 'I PASSED', {
+            reactions: [
+              { type: 'emoji', emoji: '🎉', count: 3, recent: [by(RICK), by(SUMMER), by(BETH)] },
+              { type: 'emoji', emoji: '❤', count: 2, recent: [by(JERRY), by(BETH)] },
+            ],
+          });
+        }
+      }
       if (busy && d % 60 === 3) w.service(RICK, new Date(t), 'group_call', { duration_seconds: 1200 });
       if (busy && d % 70 === 1) w.service(SUMMER, new Date(t), 'pin_message', { message_id: 1 });
       if (busy && d % 90 === 2) w.service(MORTY, new Date(t), 'edit_group_title', { title: 'Smith Family' });
@@ -259,6 +327,7 @@ export function smithFamily(withLastYear = true): Raw {
       }
     }
   }
+  w.flush();
   w.out.sort((a, b) => Number(a.date_unixtime) - Number(b.date_unixtime));
   return { name: 'Smith Family', type: 'private_group', id: 2, messages: w.out };
 }

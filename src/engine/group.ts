@@ -18,7 +18,10 @@ import {
   layout,
   fmtDay,
   fmtDuration,
+  lateness,
+  median,
   pct,
+  revivals,
   sat,
   secs,
   spreadThemes,
@@ -785,6 +788,76 @@ const rising: GCandidate = (ctx) => {
   };
 };
 
+const late: GCandidate = (ctx) => {
+  const waits = lateness(ctx.msgs, ctx.n);
+  const med = waits.map((w) => (w.length >= 2 ? median(w) : 0));
+  if (med.filter((x) => x > 0).length < 2) return null;
+  const t = top(med);
+  return {
+    id: 'g-late',
+    group: 'people',
+    fixed: false,
+    score: 0.35 + sat(med[t] / 60, 30) * 0.5,
+    kicker: 'Always late',
+    big: fmtDuration(med[t]),
+    title: `${ctx.name(t)} is always late`,
+    body: ctx.roast ? '"Reaching" means "still at home".' : 'Worth the wait, probably.',
+    bars: board(ctx, med, fmtDuration),
+  };
+};
+
+const tagged: GCandidate = (ctx) => {
+  const c = new Array(ctx.n).fill(0);
+  for (const m of ctx.msgs) for (const w of m.tagged ?? []) c[w]++;
+  if (sum(c) < 5) return null;
+  const t = top(c);
+  return {
+    id: 'g-tagged',
+    group: 'people',
+    fixed: false,
+    score: 0.25 + sat(c[t], 30) * 0.4 + lead(c) * 0.3,
+    kicker: 'Most tagged',
+    big: fmt(c[t]),
+    title: `times someone tagged ${ctx.name(t)}`,
+    body: ctx.roast ? `${ctx.name(t)}, check the chat.` : 'Everyone needs them for something.',
+    bars: board(ctx, c),
+  };
+};
+
+const fame: GCandidate = (ctx) => {
+  // The message with the most reactions. Count-only: never quote it.
+  let best: Msg | undefined;
+  for (const m of ctx.msgs) if (!best || m.reactions.length > best.reactions.length) best = m;
+  if (!best || best.reactions.length < 5) return null;
+  return {
+    id: 'g-fame',
+    group: 'affection',
+    fixed: false,
+    score: 0.3 + sat(best.reactions.length / ctx.n, 0.6) * 0.5,
+    kicker: 'Hall of fame',
+    big: fmt(best.reactions.length),
+    title: `reactions on ${ctx.name(best.who)}'s best message`,
+    body: `Posted ${fmtDay(best.day)}. We won't quote it.`,
+  };
+};
+
+const necromancer: GCandidate = (ctx) => {
+  const { c, oldest } = revivals(ctx.msgs, ctx.n);
+  if (sum(c) < 3) return null;
+  const t = top(c);
+  return {
+    id: 'g-necromancer',
+    group: 'time',
+    fixed: false,
+    score: 0.25 + sat(c[t], 10) * 0.4 + lead(c) * 0.2,
+    kicker: 'Necromancer',
+    big: fmt(c[t]),
+    title: `times ${ctx.name(t)} replied to a days-old message`,
+    body: `Oldest revival: ${Math.round(oldest[t] / 86400)} days later.`,
+    bars: board(ctx, c),
+  };
+};
+
 export const GROUP_CANDIDATES: GCandidate[] = [
   lurker,
   reviver,
@@ -811,6 +884,10 @@ export const GROUP_CANDIDATES: GCandidate[] = [
   whatChanged,
   mia,
   rising,
+  late,
+  tagged,
+  fame,
+  necromancer,
 ];
 
 export const GROUP_TONE: Record<string, Tone> = {
@@ -839,6 +916,10 @@ export const GROUP_TONE: Record<string, Tone> = {
   'g-what-changed': 'both',
   'g-mia': 'roast',
   'g-rising': 'nice',
+  'g-late': 'both',
+  'g-tagged': 'both',
+  'g-fame': 'nice',
+  'g-necromancer': 'roast',
 };
 
 function dress(ctx: GroupCtx, d: GDraft): Slide {

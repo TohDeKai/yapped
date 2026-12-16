@@ -1236,6 +1236,235 @@ const oneSidedGoodnight: Candidate = (ctx) => {
   };
 };
 
+// ---------- habits people laugh about ----------
+
+export const ON_THE_WAY = /\b(?:otw|omw|on the way|on my way|reaching|leaving now|almost there)\b/i;
+export const ARRIVED = /^\s*(?:here|reached|i'?m here|i am here|arrived|reached already|at the door|downstairs|outside)\W*$/i;
+const FOOD =
+  /\b(?:makan|eat|eating|ate|lunch|dinner|breakfast|brekkie|supper|brunch|food|hungry|starving|bbt|bubble tea|kopi|teh|prata|chicken rice|mala|nasi lemak|laksa|hawker|mcd|mcdonalds|dabao|tapao|grabfood|foodpanda|deliveroo|snack|cafe)\b/i;
+const HBD = /\b(?:happy\s*b(?:irth|')?day|hbd)\b/i;
+const I_WORDS = new Set(['i', 'im', 'me', 'my', 'mine', 'myself', 'ive', 'id']);
+const YOU_WORDS = new Set(['you', 'u', 'your', 'ur', 'yours', 'youre', 'yourself', 'ya']);
+export const OLD_REPLY = 2 * 86400; // replying to something older than this raises the dead
+
+/** "otw" to "here", per person: seconds between an on-the-way message and the next arrival within 3 hours. */
+export function lateness(msgs: Msg[], n: number): number[][] {
+  const out: number[][] = Array.from({ length: n }, () => []);
+  const pending = new Map<number, number>(); // who -> time of their last "otw"
+  for (const m of msgs) {
+    const t = secs(m);
+    if (ARRIVED.test(m.text)) {
+      const at = pending.get(m.who);
+      if (at !== undefined && t - at <= 3 * HOUR) out[m.who].push(t - at);
+      pending.delete(m.who);
+    } else if (ON_THE_WAY.test(m.text) && !m.text.includes('?')) pending.set(m.who, t);
+  }
+  return out;
+}
+
+/** Replies to messages more than two days old, per person, and the oldest gap. */
+export function revivals(msgs: Msg[], n: number): { c: number[]; oldest: number[] } {
+  const byId = new Map(msgs.map((m) => [m.id, m]));
+  const c = new Array(n).fill(0);
+  const oldest = new Array(n).fill(0);
+  for (const m of msgs) {
+    const to = m.replyTo != null ? byId.get(m.replyTo) : undefined;
+    if (!to) continue;
+    const gap = secs(m) - secs(to);
+    if (gap < OLD_REPLY) continue;
+    c[m.who]++;
+    oldest[m.who] = Math.max(oldest[m.who], gap);
+  }
+  return { c, oldest };
+}
+
+const fakeGoodnight: Candidate = (ctx) => {
+  const c: [number, number] = [0, 0];
+  for (let i = 0; i < ctx.msgs.length; i++) {
+    const g = ctx.msgs[i];
+    if (!GOODNIGHT.test(g.text)) continue;
+    for (let j = i + 1; j < ctx.msgs.length && secs(ctx.msgs[j]) - secs(g) <= 30 * 60; j++) {
+      const m = ctx.msgs[j];
+      if (m.who === g.who && !GOODNIGHT.test(m.text)) {
+        c[g.who]++;
+        break;
+      }
+    }
+  }
+  if (c[0] + c[1] < 3) return null;
+  const top = leader(c);
+  return {
+    id: 'fake-goodnight',
+    group: 'affection',
+    fixed: false,
+    score: 0.3 + sat(c[top], 20) * 0.5 + imbalance(...c) * 0.2,
+    kicker: 'Fake goodnight',
+    big: fmt(c[top]),
+    title: `times ${ctx.name(top)} said goodnight and kept texting`,
+    body: 'Sleep is a social construct.',
+    bars: duel(ctx, c),
+  };
+};
+
+const reaching: Candidate = (ctx) => {
+  const late = lateness(ctx.msgs, 2);
+  if (late[0].length + late[1].length < 3) return null;
+  const med = [0, 1].map((w) => (late[w].length >= 2 ? median(late[w]) : NaN));
+  const known = [0, 1].filter((w) => !Number.isNaN(med[w]));
+  if (!known.length) return null;
+  const slow = known.reduce((a, b) => (med[b] > med[a] ? b : a));
+  return {
+    id: 'reaching',
+    group: 'humour',
+    fixed: false,
+    score: 0.35 + sat(med[slow] / 60, 30) * 0.5,
+    kicker: 'Reaching',
+    big: fmtDuration(med[slow]),
+    title: `is how long "reaching" takes ${ctx.name(slow)}`,
+    body: ctx.roast ? "Singapore's favourite lie." : 'Worth the wait, probably.',
+    ...(known.length === 2 ? { bars: duel(ctx, med as [number, number], fmtDuration) } : {}),
+  };
+};
+
+const makan: Candidate = (ctx) => {
+  const c = countWhere(ctx, (m) => FOOD.test(m.text));
+  if (c[0] + c[1] < 10) return null;
+  const share = (c[0] + c[1]) / Math.max(ctx.text.length, 1);
+  const hours = new Array(24).fill(0);
+  for (const m of ctx.msgs) if (FOOD.test(m.text)) hours[m.hour]++;
+  const peak = hours.indexOf(Math.max(...hours));
+  return {
+    id: 'makan',
+    group: 'humour',
+    fixed: false,
+    score: 0.3 + sat(share, 0.1) * 0.6,
+    kicker: 'Makan counter',
+    big: `${Math.round(share * 100)}%`,
+    title: 'of your chat is about food',
+    body: `Hungriest hour: ${fmtHour(peak)}. Pass the chilli.`,
+    bars: duel(ctx, c),
+  };
+};
+
+const threeAmEssay: Candidate = (ctx) => {
+  let best: { who: number; n: number; hour: number } | null = null;
+  for (const m of ctx.text) {
+    if (m.hour < 1 || m.hour >= 5) continue;
+    const n = words(m.text).length;
+    if (!best || n > best.n) best = { who: m.who, n, hour: m.hour };
+  }
+  if (!best || best.n < 25) return null;
+  return {
+    id: '3am-essay',
+    group: 'style',
+    fixed: false,
+    score: 0.3 + sat(best.n, 80) * 0.6,
+    kicker: 'The 3am essay',
+    big: `${fmt(best.n)} words`,
+    title: `sent by ${ctx.name(best.who)} at ${fmtHour(best.hour)}`,
+    body: "We won't ask.",
+  };
+};
+
+const fmtClock = (h: number, m: number) => `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+
+const birthday: Candidate = (ctx) => {
+  // Each person's earliest-in-the-day birthday wish, by minutes after midnight.
+  const best: ({ at: number; h: number; m: number } | null)[] = [null, null];
+  for (const m of ctx.text) {
+    if (!HBD.test(m.text)) continue;
+    const at = m.hour * 60 + m.minute;
+    const b = best[m.who];
+    if (!b || at < b.at) best[m.who] = { at, h: m.hour, m: m.minute };
+  }
+  const who = [0, 1].filter((w) => best[w]);
+  if (!who.length) return null;
+  const top = who.reduce((a, b) => (best[b]!.at < best[a]!.at ? b : a));
+  const b = best[top]!;
+  const other = best[1 - top];
+  const midnight = b.at < 15;
+  return {
+    id: 'birthday',
+    group: 'affection',
+    fixed: false,
+    score: 0.3 + (midnight ? 0.45 : 0) + (other ? 0.1 : 0),
+    kicker: 'Birthday sniper',
+    big: fmtClock(b.h, b.m),
+    title: midnight ? `${ctx.name(top)}'s birthday wish landed at midnight` : `${ctx.name(top)}'s fastest birthday wish`,
+    body: other ? `${ctx.name(1 - top)}'s came at ${fmtClock(other.h, other.m)}.` : 'Birthday buddy of the year.',
+  };
+};
+
+const meMeMe: Candidate = (ctx) => {
+  const i: [number, number] = [0, 0];
+  const you: [number, number] = [0, 0];
+  for (const m of ctx.text)
+    for (const w of words(m.text)) {
+      if (I_WORDS.has(w)) i[m.who]++;
+      else if (YOU_WORDS.has(w)) you[m.who]++;
+    }
+  if (ctx.wordCount[0] < 100 || ctx.wordCount[1] < 100) return null;
+  const ratio = [0, 1].map((w) => i[w] / Math.max(you[w], 1)) as [number, number];
+  const top = leader(ratio);
+  if (ratio[top] < 2) return null;
+  return {
+    id: 'me-me-me',
+    group: 'style',
+    fixed: false,
+    score: 0.25 + sat(ratio[top] - 1, 3) * 0.6,
+    kicker: 'Me, me, me',
+    big: `${ratio[top].toFixed(1)}×`,
+    title: `${ctx.name(top)} says "I" way more than "you"`,
+    body: 'Main character energy.',
+    bars: duel(ctx, ratio, (x) => `${x.toFixed(1)}×`),
+  };
+};
+
+const necromancer: Candidate = (ctx) => {
+  const { c, oldest } = revivals(ctx.msgs, 2);
+  if (c[0] + c[1] < 3) return null;
+  const top = leader(c as [number, number]);
+  return {
+    id: 'necromancer',
+    group: 'time',
+    fixed: false,
+    score: 0.3 + sat(c[top], 10) * 0.4 + sat(oldest[top] / 86400, 30) * 0.2,
+    kicker: 'Necromancer',
+    big: fmt(c[top]),
+    title: `times ${ctx.name(top)} replied to a days-old message`,
+    body: `Oldest revival: ${Math.round(oldest[top] / 86400)} days later. Rest in peace.`,
+    bars: duel(ctx, c as [number, number]),
+  };
+};
+
+const memeLord: Candidate = (ctx) => {
+  const memes: [number, number] = [0, 0];
+  const laughs: [number, number] = [0, 0];
+  for (let i = 0; i < ctx.msgs.length; i++) {
+    const m = ctx.msgs[i];
+    if (!(m.forwarded || m.kind === 'photo' || m.kind === 'gif' || m.kind === 'video')) continue;
+    memes[m.who]++;
+    for (let j = i + 1; j < ctx.msgs.length && secs(ctx.msgs[j]) - secs(m) <= 10 * 60; j++)
+      if (ctx.msgs[j].who !== m.who && laughsIn(ctx.msgs[j].text).length) {
+        laughs[m.who]++;
+        break;
+      }
+  }
+  if (memes[0] + memes[1] < 5 || laughs[0] + laughs[1] < 3) return null;
+  const top = leader(laughs);
+  return {
+    id: 'meme-lord',
+    group: 'humour',
+    fixed: false,
+    score: 0.3 + sat(laughs[top], 20) * 0.4 + imbalance(...laughs) * 0.3,
+    kicker: 'Meme lord',
+    big: fmt(laughs[top]),
+    title: `laughs from ${ctx.name(top)}'s memes`,
+    body: ctx.roast ? `${ctx.name(1 - top)}'s got ${fmt(laughs[1 - top])}. Tough crowd.` : 'Comedy gold, every time.',
+    bars: duel(ctx, laughs),
+  };
+};
+
 /** Which modes each story fits. */
 export const TONE: Record<string, Tone> = {
   yoy: 'both',
@@ -1248,6 +1477,14 @@ export const TONE: Record<string, Tone> = {
   'seen-zoned': 'roast',
   'ghost-month': 'roast',
   'one-sided-gn': 'roast',
+  'fake-goodnight': 'roast',
+  reaching: 'both',
+  makan: 'nice',
+  '3am-essay': 'roast',
+  birthday: 'nice',
+  'me-me-me': 'roast',
+  necromancer: 'roast',
+  'meme-lord': 'both',
   'first-texter': 'nice',
   'double-texter': 'roast',
   'reply-speed': 'both',
@@ -1313,6 +1550,14 @@ export const CANDIDATES: Candidate[] = [
   seenZoned,
   ghostMonth,
   oneSidedGoodnight,
+  fakeGoodnight,
+  reaching,
+  makan,
+  threeAmEssay,
+  birthday,
+  meMeMe,
+  necromancer,
+  memeLord,
 ];
 
 export interface Wrapped {

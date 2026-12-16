@@ -11,6 +11,7 @@ function m(who: number, day: string, time = '10:00:00'): Msg {
     ts,
     day,
     hour: ts.getUTCHours(),
+    minute: ts.getUTCMinutes(),
     weekday: ts.getUTCDay(),
     month: ts.getUTCMonth(),
     text: 'hi',

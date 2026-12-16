@@ -19,42 +19,71 @@ const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 await page.goto(url);
 
 const STRESS = {
-  id: 'stress', group: 'fixed', fixed: true, score: 1, theme: 'blue', mascot: 'kopi',
-  kicker: 'Your top words', title: 'Your vocabulary, ranked',
+  id: 'stress',
+  group: 'fixed',
+  fixed: true,
+  score: 1,
+  theme: 'blue',
+  mascot: 'kopi',
+  kicker: 'Your top words',
+  title: 'Your vocabulary, ranked',
   lists: [
-    { who: 'Christopher Tan Wei Ming Jonathan', items: [{ text: 'hahahahahahahahaha', count: '1,234×' }, { text: 'wahlaoeh', count: '88×' }, { text: 'sayang', count: '7×' }], emoji: { text: '😭', count: '120×' } },
-    { who: 'Adi', items: [{ text: 'basically', count: '42×' }, { text: 'literally', count: '9×' }, { text: 'actually', count: '3×' }] },
+    {
+      who: 'Christopher Tan Wei Ming Jonathan',
+      items: [
+        { text: 'hahahahahahahahaha', count: '1,234×' },
+        { text: 'wahlaoeh', count: '88×' },
+        { text: 'sayang', count: '7×' },
+      ],
+      emoji: { text: '😭', count: '120×' },
+    },
+    {
+      who: 'Adi',
+      items: [
+        { text: 'basically', count: '42×' },
+        { text: 'literally', count: '9×' },
+        { text: 'actually', count: '3×' },
+      ],
+    },
   ],
 };
 
-const ids = await page.evaluate(async ({ json, stress }) => {
-  await import('/src/style.css');
-  const { isGroup, parseAnyExport } = await import('/src/engine/parse.ts');
-  const { pickSlides } = await import('/src/engine/stats.ts');
-  const { pickGroupSlides } = await import('/src/engine/group.ts');
-  const { WRAP_YEAR } = await import('/src/config.ts');
-  const chat = parseAnyExport(JSON.parse(json), WRAP_YEAR);
-  const seen = new Set();
-  const all = [];
-  for (const mode of ['nice', 'roast', 'mix']) {
-    const { slides, pool } = isGroup(chat) ? pickGroupSlides(chat, mode, 0) : pickSlides(chat, mode);
-    for (const s of [...slides, ...pool]) {
-      const key = `${s.id}|${s.title}`;
-      if (!seen.has(key)) { seen.add(key); all.push(s); }
+const ids = await page.evaluate(
+  async ({ json, stress }) => {
+    await import('/src/style.css');
+    const { isGroup, parseAnyExport } = await import('/src/engine/parse.ts');
+    const { pickSlides } = await import('/src/engine/stats.ts');
+    const { pickGroupSlides } = await import('/src/engine/group.ts');
+    const { WRAP_YEAR } = await import('/src/config.ts');
+    const chat = parseAnyExport(JSON.parse(json), WRAP_YEAR);
+    const seen = new Set();
+    const all = [];
+    for (const mode of ['nice', 'roast', 'mix']) {
+      const { slides, pool } = isGroup(chat) ? pickGroupSlides(chat, mode, 0) : pickSlides(chat, mode);
+      for (const s of [...slides, ...pool]) {
+        const key = `${s.id}|${s.title}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          all.push(s);
+        }
+      }
     }
-  }
-  window.__slides = [...all, stress];
-  await document.fonts.ready;
-  document.body.style.margin = '0';
-  return window.__slides.map((s) => s.id);
-}, { json: fs.readFileSync(file, 'utf8'), stress: STRESS });
+    window.__slides = [...all, stress];
+    await document.fonts.ready;
+    document.body.style.margin = '0';
+    return window.__slides.map((s) => s.id);
+  },
+  { json: fs.readFileSync(file, 'utf8'), stress: STRESS },
+);
 
 let bad = 0;
 for (let i = 0; i < ids.length; i++) {
   const issues = await page.evaluate(async (i) => {
     const { renderSlide } = await import('/src/ui/slide.ts');
     const n = renderSlide(window.__slides[i], i, 2026);
-    n.querySelectorAll('*').forEach((e) => (e.style.animation = 'none'));
+    n.querySelectorAll('*').forEach((e) => {
+      e.style.animation = 'none';
+    });
     document.body.replaceChildren(n);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const out = [];
@@ -69,8 +98,7 @@ for (let i = 0; i < ids.length; i++) {
       const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
       if (e.getBoundingClientRect().height > line * 1.5) out.push(`wraps: ${name(e)}`);
     }
-    for (const e of n.querySelectorAll('.li-text, .list-who'))
-      if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${name(e)}`);
+    for (const e of n.querySelectorAll('.li-text, .list-who')) if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${name(e)}`);
     return [...new Set(out)];
   }, i);
   if (out) await page.screenshot({ path: `${out}/${String(i).padStart(2, '0')}-${ids[i]}.png` });

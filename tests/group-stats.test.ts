@@ -10,7 +10,11 @@ const MODES: Mode[] = ['nice', 'roast', 'mix'];
 
 const pool = (g: GroupChat, mode: Mode = 'nice', me?: number) => {
   const ctx = buildGroupCtx(g, mode, me);
-  return new Map(GROUP_CANDIDATES.map((c) => c(ctx)).filter(Boolean).map((d) => [d!.id, d!]));
+  return new Map(
+    GROUP_CANDIDATES.map((c) => c(ctx))
+      .filter(Boolean)
+      .map((d) => [d!.id, d!]),
+  );
 };
 
 /** A big public group: `n` members, member i sends n - i messages. */
@@ -20,7 +24,13 @@ function crowd(n: number) {
     const p = { name: `Member ${i}`, id: `u${100 + i}` };
     for (let k = 0; k < n - i; k++) {
       const d = 1 + ((i + k) % 28);
-      out.push(msg({ from: p, at: `2026-0${1 + (k % 9)}-${String(d).padStart(2, '0')}T${String(8 + (k % 14)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00`, text: 'HAHA ok' }));
+      out.push(
+        msg({
+          from: p,
+          at: `2026-0${1 + (k % 9)}-${String(d).padStart(2, '0')}T${String(8 + (k % 14)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00`,
+          text: 'HAHA ok',
+        }),
+      );
     }
   }
   return parseGroupExport(groupOf(out, { type: 'public_supergroup' }), 2026);
@@ -115,7 +125,13 @@ describe('group stories', () => {
     const raw: unknown[] = [...groupYear()];
     for (let d = 1; d <= 28; d++)
       for (let i = 0; i < 30; i++)
-        raw.push(msg({ from: i % 2 ? BEN : ZED, at: `2026-11-${String(d).padStart(2, '0')}T03:${String(10 + i).padStart(2, '0')}:00`, text: 'ya' }));
+        raw.push(
+          msg({
+            from: i % 2 ? BEN : ZED,
+            at: `2026-11-${String(d).padStart(2, '0')}T03:${String(10 + i).padStart(2, '0')}:00`,
+            text: 'ya',
+          }),
+        );
     const duo = pool(parseGroupExport(groupOf(raw), 2026), 'roast').get('g-duo')!;
     expect(duo.title).toMatch(/^(Ben and Zed|Zed and Ben): get a room/);
   });
@@ -148,7 +164,9 @@ describe('group stories', () => {
 
 describe('group pottymouth', () => {
   it('crowns the group potty mouth and censors the favourite word', () => {
-    const extra = Array.from({ length: 12 }, (_, i) => msg({ from: BEN, at: `2026-11-${String(i + 1).padStart(2, '0')}T10:00:00`, text: 'knn why so late' }));
+    const extra = Array.from({ length: 12 }, (_, i) =>
+      msg({ from: BEN, at: `2026-11-${String(i + 1).padStart(2, '0')}T10:00:00`, text: 'knn why so late' }),
+    );
     const g = parseGroupExport(groupOf([...groupYear(), ...extra]), 2026);
     const s = pool(g, 'roast').get('g-pottymouth')!;
     expect(s.big).toBe('"k**"');

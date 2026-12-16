@@ -69,8 +69,16 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
         { visible: story.visible, hidden: story.hidden, year, canHide: (id) => story.canHide(id) },
         {
           onShare: share,
-          onHide: (id) => { story.hide(id); story.goTo(story.visible.length); render(); },
-          onUnhide: (id) => { story.unhide(id); story.goTo(story.visible.length); render(); },
+          onHide: (id) => {
+            story.hide(id);
+            story.goTo(story.visible.length);
+            render();
+          },
+          onUnhide: (id) => {
+            story.unhide(id);
+            story.goTo(story.visible.length);
+            render();
+          },
           onSaveAll: async () => {
             say('Saving all slides…');
             try {
@@ -80,8 +88,15 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
               say(`Couldn't save: ${(err as Error).message}`);
             }
           },
-          onReplay: () => { story.restart(); render(); },
-          onNewChat: () => { cancelAnimationFrame(raf); ac.abort(); onRestart(); },
+          onReplay: () => {
+            story.restart();
+            render();
+          },
+          onNewChat: () => {
+            cancelAnimationFrame(raf);
+            ac.abort();
+            onRestart();
+          },
           extra: opts.endExtras?.(story.visible),
         },
       ),
@@ -95,9 +110,7 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
     player.hidden = false;
     end.hidden = true;
     inner.replaceChildren(renderSlide(slide, story.index, year));
-    progress.replaceChildren(
-      ...story.visible.map((_, j) => el('div', 'seg' + (j < story.index ? ' done' : ''), el('div', 'seg-fill'))),
-    );
+    progress.replaceChildren(...story.visible.map((_, j) => el('div', 'seg' + (j < story.index ? ' done' : ''), el('div', 'seg-fill'))));
     hideBtn.disabled = !story.canHide(slide.id);
     fit();
   }
@@ -139,8 +152,15 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
     'keydown',
     (e) => {
       if (story.atEnd && e.key !== 'ArrowLeft') return;
-      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); story.next(); render(); }
-      if (e.key === 'ArrowLeft') { story.prev(); render(); }
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        story.next();
+        render();
+      }
+      if (e.key === 'ArrowLeft') {
+        story.prev();
+        render();
+      }
     },
     { signal: ac.signal },
   );

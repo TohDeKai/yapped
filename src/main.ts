@@ -71,7 +71,9 @@ async function load(file: File) {
 
 function pickMode(chat: Chat | GroupChat, me?: number) {
   const who = isGroup(chat) ? chat.title : `${chat.people[0]} and ${chat.people[1]}`;
-  app.replaceChildren(renderModePicker({ who, year: chat.year, available: available(chat, me), onPick: (mode, count) => begin(chat, mode, count, me) }));
+  app.replaceChildren(
+    renderModePicker({ who, year: chat.year, available: available(chat, me), onPick: (mode, count) => begin(chat, mode, count, me) }),
+  );
   window.scrollTo(0, 0);
 }
 

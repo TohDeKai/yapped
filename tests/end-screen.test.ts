@@ -4,11 +4,23 @@ import type { Slide } from '../src/engine/stats';
 import { renderEndScreen } from '../src/ui/end-screen';
 
 const slide = (id: string, fixed = false): Slide => ({
-  id, group: 'g', fixed, score: 1, theme: 'mint', mascot: 'yappy', kicker: id, title: id,
+  id,
+  group: 'g',
+  fixed,
+  score: 1,
+  theme: 'mint',
+  mascot: 'yappy',
+  kicker: id,
+  title: id,
 });
 
 const handlers = () => ({
-  onShare: vi.fn(), onHide: vi.fn(), onUnhide: vi.fn(), onSaveAll: vi.fn(), onReplay: vi.fn(), onNewChat: vi.fn(),
+  onShare: vi.fn(),
+  onHide: vi.fn(),
+  onUnhide: vi.fn(),
+  onSaveAll: vi.fn(),
+  onReplay: vi.fn(),
+  onNewChat: vi.fn(),
 });
 
 describe('end screen', () => {

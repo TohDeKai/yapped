@@ -19,7 +19,12 @@ describe('story links (watch on your phone)', () => {
 
   it('keeps the flip versions in the QR link while they fit', async () => {
     const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
-    const story = { year: 2026, mode: 'mix' as const, slides: pickSlides(chat, 'mix').slides, alts: { nice: pickSlides(chat, 'nice').slides } };
+    const story = {
+      year: 2026,
+      mode: 'mix' as const,
+      slides: pickSlides(chat, 'mix').slides,
+      alts: { nice: pickSlides(chat, 'nice').slides },
+    };
     const back = await decodeStory(new URL(await qrStoryUrl('https://yapped.example/', story)).hash);
     expect(back!.alts?.nice).toHaveLength(10);
   });
@@ -89,7 +94,12 @@ describe('story links (watch on your phone)', () => {
 
   it('carries group decks with 5-person leaderboards', async () => {
     const g = parseGroupExport(groupOf(groupYear()), 2026);
-    const s = { year: 2026, mode: 'roast' as const, slides: pickGroupSlides(g, 'roast').slides, alts: { nice: pickGroupSlides(g, 'nice').slides } };
+    const s = {
+      year: 2026,
+      mode: 'roast' as const,
+      slides: pickGroupSlides(g, 'roast').slides,
+      alts: { nice: pickGroupSlides(g, 'nice').slides },
+    };
     expect(s.slides[1].bars).toHaveLength(5);
     const back = (await decodeStory(await encodeStory(s)))!;
     expect(back).not.toBeNull();

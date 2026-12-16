@@ -2,8 +2,20 @@
 // Mapping follows the brand board (one mascot per stat family).
 
 export type Mascot =
-  | 'yappy' | 'kopi' | 'owl' | 'tick' | 'sloth' | 'durian' | 'gremlin'
-  | 'uncle' | 'ghost' | 'calendar' | 'chilli' | 'prata' | 'pottymouth' | 'book';
+  | 'yappy'
+  | 'kopi'
+  | 'owl'
+  | 'tick'
+  | 'sloth'
+  | 'durian'
+  | 'gremlin'
+  | 'uncle'
+  | 'ghost'
+  | 'calendar'
+  | 'chilli'
+  | 'prata'
+  | 'pottymouth'
+  | 'book';
 
 export type Theme = 'mint' | 'blue' | 'pink' | 'kaya' | 'chilli' | 'purple' | 'midnight';
 

@@ -66,6 +66,22 @@ describe('group exports', () => {
     expect(g.calls).toEqual([{ who: 1, ts: expect.any(Date), duration: 3600 }]);
   });
 
+  it('does not count the group or its channel as a member', () => {
+    const asGroup = { id: 'channel1234', name: 'Kopi Gang' };
+    const linked = { id: 'channel5678', name: 'Kopi Gang Announcements' };
+    const g = parseAnyExport(
+      groupOf([
+        ...chatter(),
+        ...[1, 2, 3, 4].map((i) => msg({ from: asGroup, at: `2026-03-02T10:0${i}:00` })),
+        msg({ from: linked, at: '2026-03-02T11:00:00' }),
+      ]),
+      2026,
+    );
+    if (!isGroup(g)) throw new Error('expected a group');
+    expect(g.members).toEqual(['Mei', 'Kai', 'Sam', 'Ben']);
+    expect(g.msgs).toHaveLength(7);
+  });
+
   it('needs at least two people talking', () => {
     expect(() => parseAnyExport(groupOf([msg({ from: ME, at: '2026-01-01T10:00:00' })]), 2026)).toThrow(/two people/);
   });

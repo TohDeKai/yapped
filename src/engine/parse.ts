@@ -216,6 +216,8 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
   const counts = new Map<string, { name: string; n: number; buttons: boolean }>();
   for (const m of root.messages as Raw[]) {
     if (m.type !== 'message' || !m.from_id) continue;
+    // Anonymous admins and a linked channel post under the group's or channel's name, not a person's.
+    if (String(m.from_id).startsWith('channel') || (root.name && m.from === root.name)) continue;
     const e = counts.get(m.from_id) ?? { name: m.from ?? 'Deleted account', n: 0, buttons: false };
     e.n++;
     if (m.inline_bot_buttons && !m.via_bot) e.buttons = true;

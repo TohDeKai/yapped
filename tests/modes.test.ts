@@ -80,33 +80,50 @@ describe('modes', () => {
 
   it('who talks more gets roast copy in roast mode', () => {
     const lopsided = parseExport(exportOf([...steady(2026, 4), ...steady(2026, 4).filter((_, i) => i % 2 === 0)]), 2026);
-    expect(pickSlides(lopsided, 'roast').slides[1].title).toMatch(/carrying this friendship/);
-    expect(pickSlides(lopsided, 'nice').slides[1].title).not.toMatch(/carrying/);
+    const yapper = (m: Mode) => pickSlides(lopsided, m).slides.find((s) => s.id === 'yapper')!;
+    expect(yapper('roast').title).toMatch(/carrying this friendship/);
+    expect(yapper('nice').title).not.toMatch(/carrying/);
   });
 });
 
-describe('friends no more (year over year)', () => {
+describe('closeness (year over year)', () => {
   it('compares the same dates in both years, so an unfinished year is fair', () => {
     // 2025 runs all year, 2026 stops after 150 days at the same daily rate.
     const chat = parseExport(exportOf([...steady(2025, 6, 365), ...steady(2026, 6)]), 2026);
     expect(yoyOf(chat)!.title).toBe('Still here. Somehow.');
+    expect(yoyOf(chat)!.big).toBe('+0%');
   });
 
   it.each([
-    [6, 12, 'Clingy much?', 'Upgraded to besties'],
-    [10, 10, 'Still here. Somehow.', 'Still going strong'],
-    [10, 6, 'Drifting apart…', 'A quieter year, same duo'],
-    [10, 4, 'FRIENDS NO MORE?!', 'Different seasons, same friends'],
-  ])('%i → %i a day: "%s" (roast) / "%s" (nice)', (a, b, roast, nice) => {
+    [6, 12, 'Clingy much?', 'Growing closer', 'magnet'],
+    [6, 8, 'Okay, besties', 'Growing closer', 'magnet'],
+    [10, 10, 'Still here. Somehow.', 'Same same, still solid', 'yappy'],
+    [10, 4, 'Getting chilly…', 'Growing apart, a little', 'ice'],
+  ])('%i → %i a day: "%s" (roast) / "%s" (nice)', (a, b, roast, nice, mascot) => {
     expect(yoyOf(twoYears(a, b), 'roast')!.title).toBe(roast);
     expect(yoyOf(twoYears(a, b), 'nice')!.title).toBe(nice);
+    expect(yoyOf(twoYears(a, b))!.mascot).toBe(mascot);
   });
 
-  it('shows the two years as bars and picks a mascot to match', () => {
+  it('is "friends no more" when everything drops', () => {
+    // 2025: daily, both start chats. 2026: once a week, slow replies, Kai always starts.
+    const prev = steady(2025, 10).concat(steady(2025, 2, 150, THEM));
+    const now: unknown[] = [];
+    for (let d = 0; d < 150; d += 7) {
+      const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+      now.push(msg({ from: ME, at: `${day}T09:00:00` }), msg({ from: THEM, at: `${day}T13:00:00` }));
+    }
+    const chat = parseExport(exportOf([...prev, ...now]), 2026);
+    expect(yoyOf(chat, 'roast')!.title).toBe('FRIENDS NO MORE?!');
+    expect(yoyOf(chat, 'nice')!.title).toBe('Growing apart');
+    expect(yoyOf(chat)!.mascot).toBe('ice');
+  });
+
+  it('shows the blended score as a percentage', () => {
     const d = yoyOf(twoYears(10, 4))!;
-    expect(d.bars!.map((b) => b.label)).toEqual(['2025', '2026']);
-    expect(d.big).toBe('-60%');
-    expect(d.mascot).toBe('ghost');
+    expect(d.kicker).toBe('2025 vs 2026 · closeness');
+    expect(d.big).toBe('-24%'); // messages −60% (counts double), the rest flat
+    expect(d.body).toBe('600 messages this year, vs 1,500 by the same day in 2025.');
   });
 
   it('is a new friend when the chat started this year', () => {
@@ -114,8 +131,34 @@ describe('friends no more (year over year)', () => {
     expect(yoyOf(chat)!.title).toBe('New friend unlocked');
   });
 
-  it('is always in the deck when it exists', () => {
-    for (const m of ['nice', 'roast', 'mix'] as Mode[]) expect(pickSlides(twoYears(10, 4), m).slides.map((s) => s.id)).toContain('yoy');
+  it('is always in the deck when it exists, as slide 2', () => {
+    for (const m of ['nice', 'roast', 'mix'] as Mode[]) expect(pickSlides(twoYears(10, 4), m).slides[1].id).toBe('yoy');
+  });
+
+  it('follows with what changed as slide 3 when enough moved', () => {
+    const prev = steady(2025, 10);
+    const now: unknown[] = [];
+    for (let d = 0; d < 150; d += 2) {
+      const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+      for (let i = 0; i < 4; i++) now.push(msg({ from: i % 2 ? THEM : ME, at: `${day}T09:${String(i * 30).padStart(2, '0')}:00` }));
+      now.push(msg({ from: THEM, at: `${day}T02:00:00` }));
+    }
+    for (const m of ['nice', 'roast', 'mix'] as Mode[]) {
+      const ids = pickSlides(parseExport(exportOf([...prev, ...now]), 2026), m).slides.map((s) => s.id);
+      expect(ids.slice(0, 4)).toEqual(['intro', 'yoy', 'what-changed', 'yapper']);
+    }
+    const ctx = buildCtx(parseExport(exportOf([...prev, ...now]), 2026), 'nice');
+    const d = CANDIDATES.map((c) => c(ctx)).find((x) => x?.id === 'what-changed')!;
+    expect(d.title).toBe('Where it slipped');
+    expect(d.kicker).toBe('What changed since 2025');
+    expect(d.lists![0].ranked).toBe(false);
+    expect(d.lists![0].items.map((r) => r.text)).toContain('fewer days talking');
+    expect(d.lists![0].items.map((r) => r.text)).toContain('more late-night yaps');
+  });
+
+  it('skips what changed when nothing much moved', () => {
+    const ctx = buildCtx(twoYears(10, 10));
+    expect(CANDIDATES.map((c) => c(ctx)).find((d) => d?.id === 'what-changed')).toBeUndefined();
   });
 
   it('roasts who drifted and who got slower', () => {

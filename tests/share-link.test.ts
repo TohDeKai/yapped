@@ -47,7 +47,12 @@ describe('story links (watch on your phone)', () => {
     expect(back).not.toBeNull();
     expect(back!.year).toBe(2026);
     expect(back!.slides.map((x) => x.id)).toEqual(s.slides.map((x) => x.id));
-    expect(back!.slides[1]).toMatchObject({ title: s.slides[1].title, bars: s.slides[1].bars, mascot: s.slides[1].mascot });
+    const yapper = (x: typeof s.slides) => x.find((y) => y.id === 'yapper')!;
+    expect(yapper(back!.slides)).toMatchObject({
+      title: yapper(s.slides).title,
+      bars: yapper(s.slides).bars,
+      mascot: yapper(s.slides).mascot,
+    });
     const vocab = (x: typeof s.slides) => x.find((y) => y.id === 'vocab')!.lists;
     expect(vocab(back!.slides)).toEqual(vocab(s.slides));
   });

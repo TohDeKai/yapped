@@ -15,7 +15,9 @@ export type Mascot =
   | 'chilli'
   | 'prata'
   | 'pottymouth'
-  | 'book';
+  | 'book'
+  | 'magnet'
+  | 'ice';
 
 export type Theme = 'mint' | 'blue' | 'pink' | 'kaya' | 'chilli' | 'purple' | 'midnight';
 
@@ -34,6 +36,8 @@ export const MASCOT_THEME: Record<Mascot, Theme> = {
   prata: 'blue',
   pottymouth: 'kaya',
   book: 'pink',
+  magnet: 'pink',
+  ice: 'blue',
 };
 
 export const SLIDE_MASCOT: Record<string, Mascot> = {
@@ -72,7 +76,8 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   logistics: 'kopi',
   essayist: 'book',
   'double-texter': 'kopi',
-  yoy: 'yappy', // swapped per verdict
+  yoy: 'yappy', // swapped per verdict: magnet (closer), yappy (same), ice (apart)
+  'what-changed': 'yappy', // follows yoy
   'reply-then-now': 'sloth',
   'who-drifted': 'ghost',
   'day-one': 'calendar',
@@ -116,7 +121,8 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'g-peak-month': 'calendar',
   'g-chaos-day': 'calendar',
   'g-streak': 'calendar',
-  'g-yoy': 'yappy',
+  'g-yoy': 'yappy', // swapped per verdict, like yoy
+  'g-what-changed': 'yappy',
   'g-mia': 'ghost',
   'g-rising': 'tick',
 };

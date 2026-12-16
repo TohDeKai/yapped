@@ -7,6 +7,7 @@ import type { Chat, Msg } from './parse';
 import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words } from './text';
 
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot, type Theme } from './mascots';
+import { type Closeness, MIN_PREV, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
 export type { Mascot, Theme };
 
 export interface Bar {
@@ -67,6 +68,8 @@ export interface Ctx {
   /** Last year's messages, cut at the same day of the year as this year's last message. */
   prev: Msg[];
   prevReplyTimes: [number[], number[]];
+  /** 2025 vs 2026 on the same dates, or null without enough of last year. */
+  closeness: Closeness | null;
   text: Msg[]; // text messages only
   count: [number, number];
   wordCount: [number, number];
@@ -102,6 +105,7 @@ export function buildCtx(chat: Chat, mode: Mode = 'nice'): Ctx {
     msgs: chat.msgs,
     prev: sameDates(chat),
     prevReplyTimes: [[], []],
+    closeness: null,
     text: chat.msgs.filter((m) => m.kind === 'text'),
     count: [0, 0],
     wordCount: [0, 0],
@@ -128,6 +132,7 @@ export function buildCtx(chat: Chat, mode: Mode = 'nice'): Ctx {
     prev = m;
   }
   ctx.prevReplyTimes = replyTimesOf(ctx.prev);
+  ctx.closeness = closeness(ctx.prev, ctx.msgs, 2);
   return ctx;
 }
 
@@ -1035,19 +1040,22 @@ const replyThreader: Candidate = (ctx) => {
 // ---------- year over year ----------
 
 const YOY_TIERS: { min: number; nice: string; roast: string; mascot: Mascot }[] = [
-  { min: 0.5, nice: 'Upgraded to besties', roast: 'Clingy much?', mascot: 'prata' },
-  { min: -0.2, nice: 'Still going strong', roast: 'Still here. Somehow.', mascot: 'yappy' },
-  { min: -0.5, nice: 'A quieter year, same duo', roast: 'Drifting apart…', mascot: 'sloth' },
-  { min: -Infinity, nice: 'Different seasons, same friends', roast: 'FRIENDS NO MORE?!', mascot: 'ghost' },
+  { min: STRONG, nice: 'Growing closer', roast: 'Clingy much?', mascot: 'magnet' },
+  { min: STEADY, nice: 'Growing closer', roast: 'Okay, besties', mascot: 'magnet' },
+  { min: -STEADY + 1e-9, nice: 'Same same, still solid', roast: 'Still here. Somehow.', mascot: 'yappy' },
+  { min: -STRONG + 1e-9, nice: 'Growing apart, a little', roast: 'Getting chilly…', mascot: 'ice' },
+  { min: -Infinity, nice: 'Growing apart', roast: 'FRIENDS NO MORE?!', mascot: 'ice' },
 ];
 
 const signed = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)}%`;
 
+/** Closeness, 2025 vs 2026: leads the deck as slide 2 when there is a year to compare. */
 const yoy: Candidate = (ctx) => {
   const year = ctx.chat.year;
   const now = ctx.msgs.length;
-  if (ctx.prev.length < 20) {
-    if (!ctx.chat.firstDay.startsWith(String(year))) return null;
+  const c = ctx.closeness;
+  if (!c) {
+    if (ctx.prev.length >= MIN_PREV || !ctx.chat.firstDay.startsWith(String(year))) return null;
     return {
       id: 'yoy',
       group: 'yoy',
@@ -1062,23 +1070,44 @@ const yoy: Candidate = (ctx) => {
         : `${fmt(now)} messages in your first year together. Great start.`,
     };
   }
+  const tier = YOY_TIERS.find((t) => c.score >= t.min)!;
   const before = ctx.prev.length;
-  const change = now / before - 1;
-  const tier = YOY_TIERS.find((t) => change >= t.min)!;
   return {
     id: 'yoy',
     group: 'yoy',
     fixed: false,
     score: 1,
     mascot: tier.mascot,
-    kicker: `${year - 1} vs ${year}`,
-    big: signed(change),
+    kicker: `${year - 1} vs ${year} · closeness`,
+    big: signed(c.score),
     title: ctx.roast ? tier.roast : tier.nice,
     body: `${fmt(now)} messages this year, vs ${fmt(before)} by the same day in ${year - 1}.`,
-    bars: [
-      { label: String(year - 1), value: before, display: fmt(before) },
-      { label: String(year), value: now, display: fmt(now) },
-    ],
+  };
+};
+
+const CHANGE_TITLES: Record<Verdict, [string, string]> = {
+  closer: ['Here’s the proof', 'The receipts'],
+  steady: ['Some up, some down', 'Swings and roundabouts'],
+  apart: ['Where it slipped', 'The evidence'],
+};
+
+/** The breakdown behind the closeness score, right after it. */
+const whatChanged: Candidate = (ctx) => {
+  const c = ctx.closeness;
+  if (!c) return null;
+  const rows = changeRows(c);
+  if (rows.length < 3) return null;
+  const v = verdictOf(c.score);
+  const year = ctx.chat.year;
+  return {
+    id: 'what-changed',
+    group: 'yoy',
+    fixed: false,
+    score: 1,
+    mascot: YOY_TIERS.find((t) => c.score >= t.min)!.mascot,
+    kicker: `What changed since ${year - 1}`,
+    title: CHANGE_TITLES[v][ctx.roast ? 1 : 0],
+    lists: [{ who: `${year - 1} → ${year}, same dates`, ranked: false, items: rows }],
   };
 };
 
@@ -1390,6 +1419,7 @@ const oneSidedGoodnight: Candidate = (ctx) => {
 /** Which modes each story fits. */
 export const TONE: Record<string, Tone> = {
   yoy: 'both',
+  'what-changed': 'both',
   'reply-then-now': 'roast',
   'who-drifted': 'roast',
   'day-one': 'nice',
@@ -1471,6 +1501,7 @@ export const CANDIDATES: Candidate[] = [
   forwards,
   replyThreader,
   yoy,
+  whatChanged,
   replyThenNow,
   whoDrifted,
   dayOne,
@@ -1511,16 +1542,26 @@ export function quotaFor(mode: Mode, variable: number): { nice: number; roast: n
 export const clampVariable = (n: number) => Math.min(MAX_STORIES - FIXED_STORIES, Math.max(MIN_STORIES - FIXED_STORIES, Math.round(n)));
 
 /** Lays a deck out: the variable stories spread evenly over the gaps between the fixed ones. */
-export function layout<T>(fixed: { intro: T; yapper: T; clock: T; vocab: T; finale: T }, v: T[]): T[] {
+export function layout<T>(fixed: { intro: T; yapper: T; clock: T; vocab: T; finale: T }, v: T[], lead: T[] = []): T[] {
   const a = Math.ceil(v.length / 3);
   const b = a + Math.ceil((v.length - a) / 2);
-  return [fixed.intro, fixed.yapper, ...v.slice(0, a), fixed.clock, ...v.slice(a, b), fixed.vocab, ...v.slice(b), fixed.finale];
+  return [fixed.intro, ...lead, fixed.yapper, ...v.slice(0, a), fixed.clock, ...v.slice(a, b), fixed.vocab, ...v.slice(b), fixed.finale];
+}
+
+/** Stories that open the deck, right after the intro, in this order. */
+export const LEAD = ['yoy', 'what-changed', 'g-yoy', 'g-what-changed'];
+
+/** Split the picks into the lead stories (in LEAD order) and the rest. */
+export function splitLead<T extends { id: string }>(v: T[]): { lead: T[]; rest: T[] } {
+  const lead = LEAD.map((id) => v.find((s) => s.id === id)).filter((s): s is T => s !== undefined);
+  return { lead, rest: v.filter((s) => !lead.includes(s)) };
 }
 
 /**
  * 5 fixed slides + the `variable` most interesting stories for the mode (6 to
  * 20 slides in all, fewer when the chat runs out), max 2 per group while there
- * are enough groups to go round. Year over year always makes the cut when there is data for it.
+ * are enough groups to go round. Year over year (closeness, then what changed)
+ * always makes the cut when there is data for it, and opens the deck as slides 2 and 3.
  */
 export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_STORIES - FIXED_STORIES): Wrapped {
   const ctx = buildCtx(chat, mode);
@@ -1530,7 +1571,8 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_S
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
 
-  const v = choose(pool, mode, ['yoy'], variable);
+  const v = choose(pool, mode, ['yoy', 'what-changed'], variable);
+  const { lead, rest } = splitLead(v);
   const finale = mode === 'nice' ? duoFinale : roastFinale;
   const slides = layout(
     {
@@ -1540,7 +1582,8 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_S
       vocab: dress(ctx, vocab(ctx)),
       finale: dress(ctx, finale(ctx, v)),
     },
-    v,
+    rest,
+    lead,
   );
   return { mode, slides: spreadThemes(slides), pool };
 }

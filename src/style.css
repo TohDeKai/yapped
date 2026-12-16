@@ -1311,11 +1311,16 @@ body.busy .drop {
 .count-slider:focus-visible { outline: 2px solid var(--kaya); outline-offset: 6px; }
 
 .count-hints {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 1.3em;
   font-size: 13px;
   opacity: 0.6;
 }
+
+.count-hints span { position: absolute; top: 0; }
+.count-hints span:nth-child(1) { left: 0; }
+.count-hints span:nth-child(2) { left: 28.6%; transform: translateX(-50%); } /* 10 of 6..20 */
+.count-hints span:nth-child(3) { right: 0; }
 
 .count-note {
   min-height: 1.3em;

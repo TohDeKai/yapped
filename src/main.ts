@@ -7,7 +7,7 @@ import { ExportError, isGroup, parseAnyExport, type Chat, type GroupChat } from 
 import { pickGroupSlides } from './engine/group';
 import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
 import { SITE_URL, WRAP_YEAR } from './config';
-import { decodeStory, storyUrl, type SharedStory } from './share-link';
+import { decodeStory, qrStoryUrl, storyUrl, type SharedStory } from './share-link';
 import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
 import { MODE_INFO, renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from './ui/screens';
@@ -134,7 +134,7 @@ function watch(story: SharedStory, who?: string) {
 
 async function handoff(story: SharedStory, who: string) {
   const url = await storyUrl(siteUrl(), story);
-  const qr = await qrSvg(url);
+  const qr = await qrSvg(await qrStoryUrl(siteUrl(), story));
   app.replaceChildren(
     renderHandoff({
       who,

@@ -67,6 +67,20 @@ export async function storyUrl(base: string, story: SharedStory): Promise<string
   return u.toString();
 }
 
+/** Most characters a QR code holds (version 40, low error correction, byte mode). */
+export const QR_MAX = 2953;
+
+/**
+ * The link for the QR code. Long decks with their flip versions overflow a QR
+ * code, so past QR_MAX the flip versions are left out: the phone still plays
+ * the whole deck, it just can't switch versions at the end.
+ */
+export async function qrStoryUrl(base: string, story: SharedStory): Promise<string> {
+  const full = await storyUrl(base, story);
+  if (full.length <= QR_MAX || !story.alts) return full;
+  return storyUrl(base, { ...story, alts: {} });
+}
+
 // ---------- validation ----------
 
 const isStr = (v: unknown, max = MAX_TEXT): v is string => typeof v === 'string' && v.length <= max;

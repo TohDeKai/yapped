@@ -1,12 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { parseExport } from '../src/engine/parse';
 import { pickSlides } from '../src/engine/stats';
-import { QR_MAX, decodeStory, encodeStory, qrStoryUrl, storyUrl } from '../src/share-link';
+import { createHash } from 'node:crypto';
+import { ALPHABET, fromBase43, toBase43 } from '../src/base43';
+import { DICT } from '../src/share-dict/v2';
+import { PREFIX, QR_BITS, decodeStory, encodeStory, qrBits, qrSegments, qrStoryUrl, storyUrl } from '../src/share-link';
 import { pickGroupSlides } from '../src/engine/group';
 import { parseGroupExport } from '../src/engine/parse';
 import { busyYear, exportOf, groupOf, groupYear } from './fixtures';
 
 const story = () => ({ year: 2026, slides: pickSlides(parseExport(exportOf(busyYear()), 2026)).slides });
+
+describe('base43', () => {
+  it('round-trips any bytes, odd lengths included', () => {
+    for (const n of [0, 1, 2, 3, 7, 256]) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 97 + n) & 0xff);
+      expect(fromBase43(toBase43(bytes))).toEqual(bytes);
+    }
+    expect(toBase43(Uint8Array.from([0xff, 0xff, 0xff]))).toMatch(new RegExp(`^[${ALPHABET.replace(/[-\]\\^]/g, '\\$&')}]+$`));
+  });
+
+  it('uses 3 characters for every 2 bytes', () => {
+    expect(toBase43(new Uint8Array(100))).toHaveLength(150);
+    expect(toBase43(new Uint8Array(101))).toHaveLength(152);
+  });
+
+  it('rejects text it could not have made', () => {
+    expect(() => fromBase43('abc')).toThrow();
+    expect(() => fromBase43('A')).toThrow();
+    expect(() => fromBase43(':::')).toThrow(); // more than 0xffff
+  });
+});
 
 describe('story links (watch on your phone)', () => {
   it('carries a 20-story deck', async () => {
@@ -29,16 +53,66 @@ describe('story links (watch on your phone)', () => {
     expect(back!.alts?.nice).toHaveLength(10);
   });
 
-  it('drops the flip versions from the QR link when a long deck would overflow it', async () => {
+  it('fits a 20-story deck with both flip versions in one QR code', async () => {
     const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
     const deck = (m: 'nice' | 'roast' | 'mix') => pickSlides(chat, m, 15).slides;
     const story = { year: 2026, mode: 'mix' as const, slides: deck('mix'), alts: { nice: deck('nice'), roast: deck('roast') } };
-    expect((await storyUrl('https://yapped.example/', story)).length).toBeGreaterThan(QR_MAX);
     const url = await qrStoryUrl('https://yapped.example/', story);
-    expect(url.length).toBeLessThanOrEqual(QR_MAX);
+    expect(qrBits(url)).toBeLessThanOrEqual(QR_BITS);
+    const back = await decodeStory(new URL(url).hash);
+    expect(back!.slides).toHaveLength(20);
+    expect(back!.alts?.nice).toHaveLength(20);
+    expect(back!.alts?.roast).toHaveLength(deck('roast').length);
+  });
+
+  it('still drops the flip versions from the QR link if they would overflow it', async () => {
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const slides = pickSlides(chat, 'mix', 15).slides;
+    // Junk copy that no dictionary helps with, to force the overflow.
+    const junk = () => Array.from({ length: 280 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+    const noisy = () => slides.map((s) => ({ ...s, body: junk() }));
+    const story = { year: 2026, mode: 'mix' as const, slides, alts: { nice: noisy(), roast: noisy() } };
+    expect(qrBits(await storyUrl('https://yapped.example/', story))).toBeGreaterThan(QR_BITS);
+    const url = await qrStoryUrl('https://yapped.example/', story);
+    expect(qrBits(url)).toBeLessThanOrEqual(QR_BITS);
     const back = await decodeStory(new URL(url).hash);
     expect(back!.slides).toHaveLength(20);
     expect(back!.alts?.nice).toBeUndefined();
+  });
+
+  it('writes the story in QR alphanumeric characters only', async () => {
+    const hash = await encodeStory(story());
+    expect(hash.startsWith(PREFIX)).toBe(true);
+    expect(hash.slice(PREFIX.length)).toMatch(/^[0-9A-Z*+\-./:]+$/);
+    const segs = qrSegments(`https://yapped.example/#${hash}`);
+    expect(segs.map((s) => s.mode)).toEqual(['byte', 'alphanumeric']);
+    expect(segs[0].data).toBe('https://yapped.example/#s=v2.');
+  });
+
+  it('makes links much shorter than v1 did', async () => {
+    // A 10-story v1 link for this chat was 2,144 characters.
+    const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
+    const s = { year: 2026, mode: 'mix' as const, slides: pickSlides(chat, 'mix').slides, alts: { nice: pickSlides(chat, 'nice').slides } };
+    expect(qrBits(await storyUrl('https://yapped.example/', s))).toBeLessThan(2144 * 8 * 0.5);
+  });
+
+  it('still opens v1 links sent before v2', async () => {
+    const v1 =
+      's=v1.FcyxCsIwFEDRXyl3foNWcXi_4CAoDiIOsY31UZOWJoKl9N8l4x3uWZjRelMfhITeF6xFsZinAeFlP9-iefp6Ib998CjBYkYILjVDRpndOM4IvTW9n1Bup-u5KiZCtvwp09FZ5WJbXVxAeFqHspV6ty81tHNxfUqu84n1IQSUaI1HcOiyrn8';
+    const back = await decodeStory(`#${v1}`);
+    expect(back).toMatchObject({ year: 2026, mode: 'nice' });
+    expect(back!.slides[0]).toMatchObject({ id: 'intro', title: 'Kai and Sam', big: '1,234' });
+  });
+
+  it('never changes the v2 dictionary, so v2 links keep opening', () => {
+    expect(createHash('sha256').update(DICT).digest('hex').slice(0, 16)).toBe('4519e47a2a062f6a');
+  });
+
+  it('rejects links with characters outside the alphabet or a broken payload', async () => {
+    const hash = await encodeStory(story());
+    expect(await decodeStory(`#${hash.slice(0, -3)}a${hash.slice(-2)}`)).toBeNull();
+    expect(await decodeStory(`#${hash.slice(0, 40)}`)).toBeNull();
+    expect(await decodeStory(`#${PREFIX}${'0'.repeat(20000)}`)).toBeNull();
   });
 
   it('round-trips the slides through the link', async () => {
@@ -115,7 +189,7 @@ describe('story links (watch on your phone)', () => {
     const good = await encodeStory(story());
     expect(await decodeStory('')).toBeNull();
     expect(await decodeStory('#nothing')).toBeNull();
-    expect(await decodeStory(good.replace('v1.', 'v9.'))).toBeNull();
+    expect(await decodeStory(good.replace('v2.', 'v9.'))).toBeNull();
     expect(await decodeStory(good.slice(0, -10) + 'AAAAAAAAAA')).toBeNull();
   });
 

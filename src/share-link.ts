@@ -3,12 +3,21 @@
 // that part to a server, so the chat still never leaves the device.
 //
 // Anyone can craft a link, so decoding validates every field before use.
+//
+// v2 (current): zlib (deflate + checksum) with a shared dictionary of the app's usual story copy
+// (src/share-dict), written in QR alphanumeric characters (src/base43.ts), so
+// the QR code is about a quarter of the v1 size. v1 links still open.
 
+import { unzlibSync, zlibSync } from 'fflate';
+import { fromBase43, toBase43 } from './base43';
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
 import { MAX_STORIES, type Mode, type Slide } from './engine/stats';
+import { DICT as DICT_V2 } from './share-dict/v2';
 
-const VERSION = 'v1';
-const PREFIX = `s=${VERSION}.`;
+const V1 = 's=v1.';
+/** Everything before the QR-alphanumeric part of a link. */
+export const PREFIX = 's=v2.';
+const MAX_HASH = 16000; // far above any real story; stops oversized links early
 const THEMES = new Set<Theme>(['mint', 'blue', 'pink', 'kaya', 'chilli', 'purple', 'midnight']);
 const MASCOTS = new Set(Object.keys(MASCOT_THEME) as Mascot[]);
 const MAX_SLIDES = MAX_STORIES;
@@ -53,11 +62,24 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
+let dictBytes: Uint8Array | undefined;
+const dict = () => (dictBytes ??= new TextEncoder().encode(DICT_V2));
+
+/** The story as the JSON a link carries (also what the dictionary is built from). */
+export function storyJson(story: SharedStory): string {
+  const alts = Object.fromEntries(Object.entries(story.alts ?? {}).map(([m, deck]) => [m, deck!.map(pack)]));
+  return JSON.stringify({ y: story.year, s: story.slides.map(pack), m: story.mode, a: alts });
+}
+
 /** The text after "#" for a story link. */
 export async function encodeStory(story: SharedStory): Promise<string> {
-  const alts = Object.fromEntries(Object.entries(story.alts ?? {}).map(([m, deck]) => [m, deck!.map(pack)]));
-  const json = JSON.stringify({ y: story.year, s: story.slides.map(pack), m: story.mode, a: alts });
-  return PREFIX + toBase64Url(await deflate(json));
+  const bytes = new TextEncoder().encode(storyJson(story));
+  return PREFIX + toBase43(zlibSync(bytes, { level: 9, dictionary: dict() }));
+}
+
+/** v1 links: plain deflate, base64url. Kept so links already sent still open. */
+export async function encodeStoryV1(story: SharedStory): Promise<string> {
+  return V1 + toBase64Url(await deflate(storyJson(story)));
 }
 
 export async function storyUrl(base: string, story: SharedStory): Promise<string> {
@@ -67,17 +89,40 @@ export async function storyUrl(base: string, story: SharedStory): Promise<string
   return u.toString();
 }
 
-/** Most characters a QR code holds (version 40, low error correction, byte mode). */
-export const QR_MAX = 2953;
+/** Data bits the largest QR code holds (version 40, low error correction). */
+export const QR_BITS = 23648;
 
 /**
- * The link for the QR code. Long decks with their flip versions overflow a QR
- * code, so past QR_MAX the flip versions are left out: the phone still plays
- * the whole deck, it just can't switch versions at the end.
+ * How a link goes into a QR code: the start as ordinary text, a v2 story part
+ * in the denser alphanumeric mode (the QR library finds that split itself;
+ * this mirrors it to size the code).
+ */
+export function qrSegments(url: string): { data: string; mode: 'byte' | 'alphanumeric' }[] {
+  const at = url.indexOf(`#${PREFIX}`);
+  if (at < 0) return [{ data: url, mode: 'byte' }];
+  const cut = at + 1 + PREFIX.length;
+  return [
+    { data: url.slice(0, cut), mode: 'byte' as const },
+    { data: url.slice(cut), mode: 'alphanumeric' as const },
+  ];
+}
+
+/** Data bits a link needs in a large QR code (mode and length headers included). */
+export function qrBits(url: string): number {
+  return qrSegments(url).reduce((bits, { data, mode }) => {
+    if (mode === 'byte') return bits + 4 + 16 + 8 * new TextEncoder().encode(data).length;
+    return bits + 4 + 13 + 11 * Math.floor(data.length / 2) + 6 * (data.length % 2);
+  }, 0);
+}
+
+/**
+ * The link for the QR code. If a long deck with its flip versions would still
+ * overflow a QR code, the flip versions are left out: the phone plays the
+ * whole deck, it just can't switch versions at the end.
  */
 export async function qrStoryUrl(base: string, story: SharedStory): Promise<string> {
   const full = await storyUrl(base, story);
-  if (full.length <= QR_MAX || !story.alts) return full;
+  if (qrBits(full) <= QR_BITS || !story.alts) return full;
   return storyUrl(base, { ...story, alts: {} });
 }
 
@@ -117,12 +162,16 @@ function validSlide(v: any): v is Packed {
   return true;
 }
 
-/** Reads a story from a URL hash ("#s=v1...."). Returns null for anything invalid. */
+/** Reads a story from a URL hash ("#s=v2...." or an older "#s=v1...."). Returns null for anything invalid. */
 export async function decodeStory(hash: string): Promise<SharedStory | null> {
   const h = hash.replace(/^#/, '');
-  if (!h.startsWith(PREFIX)) return null;
+  if (h.length > MAX_HASH) return null;
   try {
-    const data = JSON.parse(await inflate(fromBase64Url(h.slice(PREFIX.length))));
+    let text: string;
+    if (h.startsWith(PREFIX)) text = new TextDecoder().decode(unzlibSync(fromBase43(h.slice(PREFIX.length)), { dictionary: dict() }));
+    else if (h.startsWith(V1)) text = await inflate(fromBase64Url(h.slice(V1.length)));
+    else return null;
+    const data = JSON.parse(text);
     if (!data || !isNum(data.y) || data.y < 2000 || data.y > 2100) return null;
     const deck = (d: unknown): Slide[] | null => {
       if (!Array.isArray(d) || d.length === 0 || d.length > MAX_SLIDES || !d.every(validSlide)) return null;

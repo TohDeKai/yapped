@@ -37,8 +37,9 @@ export function mascotEl(name: Mascot, cls = 'mascot'): HTMLElement {
 function bigSize(text: string): number {
   const n = [...text].length;
   if (n <= 4) return 300;
-  if (n <= 7) return 230;
-  if (n <= 10) return 170;
+  if (n <= 6) return 230;
+  if (n <= 7) return 200;
+  if (n <= 10) return 150;
   if (n <= 14) return 130;
   return 104;
 }

@@ -93,7 +93,10 @@ for (let i = 0; i < ids.length; i++) {
       const r = e.getBoundingClientRect();
       if (r.width && (r.bottom > frame.bottom + 1 || r.right > frame.right + 1)) out.push(`outside the frame: ${name(e)}`);
     }
-    for (const e of n.querySelectorAll('.list li, .list-who, .bar-label, .kicker')) {
+    // The big number must fit on one line, except caps lock's "WHY ARE WE YELLING", which is meant to stack.
+    const oneLine =
+      window.__slides[i].id === 'caps-lock' ? '.list li, .list-who, .bar-label, .kicker' : '.list li, .list-who, .bar-label, .kicker, .big';
+    for (const e of n.querySelectorAll(oneLine)) {
       const cs = getComputedStyle(e);
       const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
       if (e.getBoundingClientRect().height > line * 1.5) out.push(`wraps: ${name(e)}`);

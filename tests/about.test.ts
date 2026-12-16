@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { gallery } from '../src/about/gallery';
+import { GROUP_TONE } from '../src/engine/group';
+import { TONE } from '../src/engine/stats';
+import { renderAbout } from '../src/ui/about';
+import { renderLanding } from '../src/ui/screens';
+
+const ids = (kind: 'duo' | 'group') => gallery(kind).map((c) => c.slide.id);
+
+describe('story gallery', () => {
+  it('shows every 1-on-1 story, both finales, once each', () => {
+    const got = ids('duo');
+    for (const id of [...Object.keys(TONE), 'intro', 'yapper', 'clock', 'vocab']) expect(got).toContain(id);
+    expect(got.filter((i) => i === 'finale')).toHaveLength(2);
+    expect(new Set(got.filter((i) => i !== 'finale')).size).toBe(got.length - 2);
+  });
+
+  it('shows every group story', () => {
+    const got = ids('group');
+    for (const id of [...Object.keys(GROUP_TONE), 'g-intro', 'g-yappers', 'clock', 'g-vocab', 'g-finale']) expect(got).toContain(id);
+  });
+
+  it('stars Rick and Morty, and the group stars the Smiths', () => {
+    const duo = gallery('duo').map((c) => JSON.stringify(c.slide));
+    expect(duo.some((s) => s.includes('Rick'))).toBe(true);
+    expect(duo.some((s) => s.includes('Morty'))).toBe(true);
+    expect(gallery('group').some((c) => JSON.stringify(c.slide).includes('Jerry'))).toBe(true);
+  });
+
+  it('labels each card with the decks it shows up in', () => {
+    const labels = new Set(gallery('duo').map((c) => c.label));
+    expect(labels).toEqual(new Set(['In every deck', 'Last slide, nice', 'Last slide, roast', 'Nice', 'Roast', 'Nice or roast']));
+  });
+});
+
+describe('about page', () => {
+  const page = () => renderAbout();
+  const hrefs = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+
+  it('says nothing is saved and links the repo, the subreddit and the contact email', () => {
+    const el = page();
+    expect(el.textContent).toMatch(/Nothing is saved/);
+    expect(el.textContent).toMatch(/Open source/);
+    expect(hrefs(el)).toEqual(
+      expect.arrayContaining(['https://github.com/TohDeKai/yapped', 'https://www.reddit.com/r/Yapped/', 'mailto:dk.toh.dev@gmail.com']),
+    );
+  });
+
+  it('opens outside links in a new tab without leaking the opener', () => {
+    const gh = page().querySelector('a[href^="https://github.com"]')!;
+    expect(gh.getAttribute('target')).toBe('_blank');
+    expect(gh.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('switches the gallery between 1-on-1 and group stories', () => {
+    const el = page();
+    const count = () => el.querySelectorAll('.gallery-card').length;
+    expect(count()).toBe(gallery('duo').length);
+    const groupTab = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Group chats')!;
+    groupTab.click();
+    expect(count()).toBe(gallery('group').length);
+    expect(groupTab.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('is linked from the landing page', () => {
+    const el = renderLanding({ phone: false }, { onFile: () => {}, onSendLink: () => {}, onCopyLink: () => {} });
+    expect(hrefs(el).filter((h) => h === '#about').length).toBe(2);
+  });
+});

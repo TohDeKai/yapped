@@ -274,11 +274,25 @@ export interface MemberPickerOptions {
   title: string;
   year: number;
   members: string[]; // most active first
-  onPick: (who: number | undefined) => void;
+  bots: boolean[]; // likely bots, ticked to leave out from the start
+  /** `me` is you (or undefined), `leaveOut` the members to drop before any stats. */
+  onPick: (me: number | undefined, leaveOut: number[]) => void;
 }
 
 export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
-  const people = o.members.slice(0, MAX_MEMBERS_SHOWN).map((name, i) => button(name, 'member', () => o.onPick(i)));
+  const idx = o.members.map((_, i) => i);
+  const people = idx.filter((i) => !o.bots[i]).slice(0, MAX_MEMBERS_SHOWN);
+  // Everyone flagged as a bot, then the most active people, each once.
+  const listed = [...new Set([...idx.filter((i) => o.bots[i]), ...idx.slice(0, MAX_MEMBERS_SHOWN)])];
+  const checks = new Map<number, HTMLInputElement>();
+  const rows = listed.map((i) => {
+    const box = el('input') as HTMLInputElement;
+    box.type = 'checkbox';
+    box.checked = o.bots[i];
+    checks.set(i, box);
+    return el('label', `leave-out${o.bots[i] ? ' is-bot' : ''}`, box, el('span', '', o.members[i]));
+  });
+  const leaveOut = (me?: number) => listed.filter((i) => checks.get(i)!.checked && i !== me);
   return el(
     'div',
     'mode-picker member-picker',
@@ -289,8 +303,15 @@ export function renderMemberPicker(o: MemberPickerOptions): HTMLElement {
       el('div', 'eyebrow', `${o.title.toUpperCase()} · ${o.year}`),
       el('h1', 'mode-title', 'Which one is you?'),
       el('p', 'hero-sub', 'Optional. We’ll mark you on the leaderboards and add a slide about your year in the group.'),
-      el('div', 'members', ...people),
-      button('Skip, just show the group', 'link-btn', () => o.onPick(undefined)),
+      el('div', 'members', ...people.map((i) => button(o.members[i], 'member', () => o.onPick(i, leaveOut(i))))),
+      button('Skip, just show the group', 'link-btn', () => o.onPick(undefined, leaveOut())),
+      el(
+        'section',
+        'leave-outs',
+        el('h2', 'leave-title', 'Leave out bots'),
+        el('p', 'muted', 'We ticked the ones that look like bots. Ticked members are left out of every slide.'),
+        el('div', 'leave-list', ...rows),
+      ),
     ),
   );
 }

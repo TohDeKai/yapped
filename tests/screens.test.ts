@@ -96,22 +96,52 @@ describe('mode picker', () => {
 });
 
 describe('member picker (groups)', () => {
-  const members = Array.from({ length: 20 }, (_, i) => (i === 0 ? '<b>Kai</b>' : `Member ${i}`));
+  const members = Array.from({ length: 20 }, (_, i) => (i === 0 ? '<b>Kai</b>' : i === 3 ? 'Rose Bot' : `Member ${i}`));
+  const bots = members.map((m) => m === 'Rose Bot');
+  const opts = (onPick = vi.fn()) => ({ title: 'Kopi Gang', year: 2026, members, bots, onPick });
+  const boxes = (el: HTMLElement) => [...el.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+  const skip = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Skip')) as HTMLButtonElement;
 
-  it('lists the most active members as text, up to 12', () => {
-    const el = renderMemberPicker({ title: 'Kopi Gang', year: 2026, members, onPick: vi.fn() });
-    const opts = [...el.querySelectorAll('button.member')];
-    expect(opts).toHaveLength(12);
-    expect(opts[0].textContent).toBe('<b>Kai</b>');
+  it('lists up to 12 people to pick from, as text, leaving out likely bots', () => {
+    const el = renderMemberPicker(opts());
+    const people = [...el.querySelectorAll('button.member')];
+    expect(people).toHaveLength(12);
+    expect(people[0].textContent).toBe('<b>Kai</b>');
     expect(el.querySelector('button.member b')).toBeNull();
+    expect(people.map((b) => b.textContent)).not.toContain('Rose Bot');
   });
 
-  it('reports who you are, or nobody when you skip', () => {
+  it('lists members to leave out, with likely bots already ticked', () => {
+    const el = renderMemberPicker(opts());
+    const b = boxes(el);
+    expect(b.length).toBeGreaterThanOrEqual(12);
+    expect(b.filter((x) => x.checked).map((x) => x.closest('label')!.textContent)).toEqual(['Rose Bot']);
+  });
+
+  it('reports who you are and who to leave out', () => {
     const onPick = vi.fn();
-    const el = renderMemberPicker({ title: 'Kopi Gang', year: 2026, members, onPick });
+    const el = renderMemberPicker(opts(onPick));
     (el.querySelectorAll('button.member')[2] as HTMLButtonElement).click();
-    expect(onPick).toHaveBeenLastCalledWith(2);
-    ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Skip')) as HTMLButtonElement).click();
-    expect(onPick).toHaveBeenLastCalledWith(undefined);
+    expect(onPick).toHaveBeenLastCalledWith(2, [3]);
+    skip(el).click();
+    expect(onPick).toHaveBeenLastCalledWith(undefined, [3]);
+  });
+
+  it('lets you untick a bot or tick someone else', () => {
+    const onPick = vi.fn();
+    const el = renderMemberPicker(opts(onPick));
+    const find = (name: string) => boxes(el).find((x) => x.closest('label')!.textContent === name)!;
+    find('Rose Bot').click();
+    find('Member 5').click();
+    skip(el).click();
+    expect(onPick).toHaveBeenLastCalledWith(undefined, [5]);
+  });
+
+  it('never leaves you out', () => {
+    const onPick = vi.fn();
+    const el = renderMemberPicker(opts(onPick));
+    boxes(el).find((x) => x.closest('label')!.textContent === 'Member 2')!.click();
+    (el.querySelectorAll('button.member')[2] as HTMLButtonElement).click();
+    expect(onPick).toHaveBeenLastCalledWith(2, [3]);
   });
 });

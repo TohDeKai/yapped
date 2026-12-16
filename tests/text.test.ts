@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editDistance, emojisIn, isLaughOnly, laughsIn, looksSensitive, words } from '../src/engine/text';
+import { censor, editDistance, emojisIn, isLaughOnly, laughsIn, looksSensitive, swearsIn, words } from '../src/engine/text';
 
 describe('laughs', () => {
   it.each(['HAHA', 'HAHAHS', 'GAHAHAHA', 'HAHAH', 'hahaha', 'hehe', 'LOL', 'lmaooo'])('counts %s as a laugh', (t) => {
@@ -45,5 +45,24 @@ describe('helpers', () => {
   it('measures edit distance', () => {
     expect(editDistance('stab', 'stan')).toBe(1);
     expect(editDistance('naything', 'anything')).toBe(2);
+  });
+});
+
+describe('swears', () => {
+  it('groups spelling variants under one root word', () => {
+    expect(swearsIn('fk this, FUCKING hell, shitttt')).toEqual(['fuck', 'fuck', 'shit']);
+  });
+
+  it('knows Singlish and Hokkien swears', () => {
+    expect(swearsIn('knn the bus late again ccb')).toEqual(['knn', 'cb']);
+  });
+
+  it('leaves clean words alone', () => {
+    expect(swearsIn('pass the class, assess the damage, scrap the shitake plan, fly to fukuoka, go arsenal')).toEqual([]);
+  });
+
+  it('censors all but the first letter', () => {
+    expect(censor('fuck')).toBe('f***');
+    expect(censor('knn')).toBe('k**');
   });
 });

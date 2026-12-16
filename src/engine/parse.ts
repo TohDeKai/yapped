@@ -1,17 +1,7 @@
 // Turns a Telegram Desktop JSON export (result.json) into a clean, typed list
 // of messages and calls. Runs entirely in the browser; nothing is uploaded.
 
-export type Kind =
-  | 'text'
-  | 'sticker'
-  | 'voice'
-  | 'video_note'
-  | 'photo'
-  | 'video'
-  | 'gif'
-  | 'audio'
-  | 'file'
-  | 'other';
+export type Kind = 'text' | 'sticker' | 'voice' | 'video_note' | 'photo' | 'video' | 'gif' | 'audio' | 'file' | 'other';
 
 export interface Msg {
   id: number;
@@ -53,7 +43,7 @@ type Raw = Record<string, any>;
 function textOf(raw: Raw): string {
   const t = raw.text;
   if (typeof t === 'string') return t;
-  if (Array.isArray(t)) return t.map((p) => (typeof p === 'string' ? p : p?.text ?? '')).join('');
+  if (Array.isArray(t)) return t.map((p) => (typeof p === 'string' ? p : (p?.text ?? ''))).join('');
   return '';
 }
 
@@ -234,21 +224,30 @@ export function parseGroupExport(json: unknown, year?: number): GroupChat {
   const ranked = [...counts.entries()].sort((a, b) => b[1].n - a[1].n);
   if (ranked.length < 2) throw new ExportError('This group needs messages from at least two people.');
   const ids = new Map(ranked.map(([id], i) => [id, i]));
-  const whoOf = (id: string | undefined) => (id ? ids.get(id) ?? -1 : -1);
+  const whoOf = (id: string | undefined) => (id ? (ids.get(id) ?? -1) : -1);
   const read = readMessages(root.messages as Raw[], whoOf, year);
 
   // Re-rank by this year's messages, so the leaderboards and indexes agree.
   const n = ranked.map(() => 0);
   for (const m of read.msgs) n[m.who]++;
-  const order = ranked.map((_, i) => i).sort((a, b) => n[b] - n[a]).filter((i) => n[i] > 0);
+  const order = ranked
+    .map((_, i) => i)
+    .sort((a, b) => n[b] - n[a])
+    .filter((i) => n[i] > 0);
   if (order.length < 2) throw new ExportError('This group needs messages from at least two people this year.');
   const remap = new Map(order.map((old, i) => [old, i]));
   const move = (ms: Msg[]) =>
     ms
       .filter((m) => remap.has(m.who))
-      .map((m) => ({ ...m, who: remap.get(m.who)!, reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })) }));
+      .map((m) => ({
+        ...m,
+        who: remap.get(m.who)!,
+        reactions: m.reactions.filter((r) => remap.has(r.by)).map((r) => ({ ...r, by: remap.get(r.by)! })),
+      }));
 
-  let joins = 0, leaves = 0, titleChanges = 0;
+  let joins = 0,
+    leaves = 0,
+    titleChanges = 0;
   const pins = order.map(() => 0);
   for (const s of read.services) {
     if (s.action === 'invite_members') joins += Array.isArray(s.members) ? s.members.length : 1;

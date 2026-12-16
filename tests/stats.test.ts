@@ -78,14 +78,17 @@ describe('pickSlides', () => {
     const { slides } = pickSlides(busy());
     for (const s of slides) {
       if (s.id === 'clock') expect(['owl', 'kopi']).toContain(s.mascot);
-      else if (s.id === 'yoy') continue; // the mascot follows the verdict
+      else if (s.id === 'yoy')
+        continue; // the mascot follows the verdict
       else expect(s.mascot).toBe(SLIDE_MASCOT[s.id]);
     }
   });
 
   it('uses the owl for a night-time chat', () => {
     const night = [
-      ...Array.from({ length: 20 }, (_, i) => msg({ from: i % 2 ? ME : THEM, at: `2026-05-0${1 + (i % 5)}T02:${String(10 + i).padStart(2, '0')}:00` })),
+      ...Array.from({ length: 20 }, (_, i) =>
+        msg({ from: i % 2 ? ME : THEM, at: `2026-05-0${1 + (i % 5)}T02:${String(10 + i).padStart(2, '0')}:00` }),
+      ),
     ];
     const clock = pickSlides(parseExport(exportOf(night), 2026)).slides.find((s) => s.id === 'clock')!;
     expect(clock.mascot).toBe('owl');
@@ -173,5 +176,29 @@ describe('list slides', () => {
     expect(year.ranked).toBe(false);
     expect(year.items[0]).toEqual({ text: 'messages', count: expect.stringMatching(/^[\d,]+$/) });
     for (const it of year.items) expect(it.count).toBeTruthy();
+  });
+});
+
+describe('pottymouth', () => {
+  const chat = () =>
+    parseExport(
+      exportOf([
+        ...busyYear(),
+        ...Array.from({ length: 6 }, (_, i) => msg({ from: THEM, at: `2026-11-0${i + 1}T10:00:00`, text: 'wah fk la the queue so long' })),
+        msg({ from: ME, at: '2026-11-08T10:00:00', text: 'shit' }),
+      ]),
+      2026,
+    );
+
+  it('counts swears, names the worst offender and shows the favourite word censored', () => {
+    const s = pickSlides(chat(), 'roast').pool.find((x) => x.id === 'pottymouth')!;
+    expect(s.big).toBe('"f***"');
+    expect(s.title).toBe('Sam swore 6 times');
+    expect(s.mascot).toBe('pottymouth');
+    expect(JSON.stringify(s)).not.toContain('queue');
+  });
+
+  it('skips the slide when nobody swears', () => {
+    expect(pickSlides(busy(), 'mix').pool.some((x) => x.id === 'pottymouth')).toBe(false);
   });
 });

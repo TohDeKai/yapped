@@ -27,12 +27,7 @@ function button(label: string, cls: string, onClick: () => void): HTMLButtonElem
 }
 
 function header(): HTMLElement {
-  return el(
-    'header',
-    'site-header',
-    el('span', 'brand-mark', 'yapped', el('span', 'dot', '.')),
-    el('span', 'pill', '#Yapped2026'),
-  );
+  return el('header', 'site-header', el('span', 'brand-mark', 'yapped', el('span', 'dot', '.')), el('span', 'pill', '#Yapped2026'));
 }
 
 function privacyLine(text: string): HTMLElement {
@@ -102,7 +97,13 @@ function exportAnimation(): HTMLElement {
       el('div', '', 'stickers'),
       el('div', 'ghost-file', 'result.json'),
     ),
-    el('div', 'fake-drop', mascotEl('yappy', 'fake-drop-mascot'), el('div', 'brand-mark small', 'yapped', el('span', 'dot', '.')), el('div', '', 'Drop result.json here')),
+    el(
+      'div',
+      'fake-drop',
+      mascotEl('yappy', 'fake-drop-mascot'),
+      el('div', 'brand-mark small', 'yapped', el('span', 'dot', '.')),
+      el('div', '', 'Drop result.json here'),
+    ),
     el('div', 'drag', 'result.json', icon(CURSOR)),
     caption(4, 'Drag ', 'result.json', ' into Yapped'),
   );
@@ -180,7 +181,11 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
       'See who yaps more, who replies slower and who laughs the loudest in your Telegram chat this year. Ten slides, ready for your Story.',
     ),
     el('div', 'mascot-row', ...(['durian', 'owl', 'tick', 'gremlin', 'sloth'] as const).map((m) => mascotEl(m, 'mini-mascot'))),
-    privacyLine(state.phone ? 'Runs in your browser. Your chat never leaves this phone.' : 'Runs in your browser. Your chat never leaves this computer.'),
+    privacyLine(
+      state.phone
+        ? 'Runs in your browser. Your chat never leaves this phone.'
+        : 'Runs in your browser. Your chat never leaves this computer.',
+    ),
   );
 
   let panel: HTMLElement;

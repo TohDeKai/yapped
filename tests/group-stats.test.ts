@@ -145,10 +145,21 @@ describe('group stories', () => {
 
   it('year over year tiers', () => {
     const quiet = [...groupYear(2025, 150), ...groupYear(2026, 150).filter((_, i) => i % 5 === 0)];
-    expect(pool(parseGroupExport(groupOf(quiet), 2026), 'roast').get('g-yoy')!.title).toBe('RIP');
-    expect(pool(parseGroupExport(groupOf(quiet), 2026), 'nice').get('g-yoy')!.title).toBe('A quieter year');
+    const q = (m: 'nice' | 'roast') => pool(parseGroupExport(groupOf(quiet), 2026), m).get('g-yoy')!;
+    expect(q('roast').title).toBe('RIP');
+    expect(q('nice').title).toBe('Growing apart');
+    expect(q('nice').mascot).toBe('ice');
+    expect(q('nice').kicker).toBe('2025 vs 2026 · closeness');
     const same = [...groupYear(2025, 150), ...groupYear(2026, 150)];
     expect(pool(parseGroupExport(groupOf(same), 2026), 'nice').get('g-yoy')!.title).toBe('Thriving');
+    const busier = [...groupYear(2025, 150).filter((_, i) => i % 3 === 0), ...groupYear(2026, 150)];
+    expect(pool(parseGroupExport(groupOf(busier), 2026), 'nice').get('g-yoy')!.title).toBe('Growing closer');
+    expect(pool(parseGroupExport(groupOf(busier), 2026), 'nice').get('g-yoy')!.mascot).toBe('magnet');
+  });
+
+  it('year over year opens the deck, right after the intro', () => {
+    const quiet = [...groupYear(2025, 150), ...groupYear(2026, 150).filter((_, i) => i % 5 === 0)];
+    for (const m of MODES) expect(pickGroupSlides(parseGroupExport(groupOf(quiet), 2026), m).slides[1].id).toBe('g-yoy');
   });
 
   it('who went MIA and the rising star', () => {

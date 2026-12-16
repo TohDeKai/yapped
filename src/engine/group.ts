@@ -2,6 +2,7 @@
 // becomes a leaderboard: everyone in a small group, the top 3 in a big one.
 
 import type { GroupChat, Msg } from './parse';
+import { type Closeness, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot } from './mascots';
 import {
   HOUR,
@@ -21,6 +22,7 @@ import {
   sat,
   secs,
   spreadThemes,
+  splitLead,
   sum,
   times,
   topOf,
@@ -45,6 +47,7 @@ export interface GroupCtx {
   msgs: Msg[];
   text: Msg[];
   prev: Msg[]; // last year, same dates
+  closeness: Closeness | null; // last year vs this year, same dates
   count: number[];
   words: number[];
   starts: number[]; // first message after 6 h of silence
@@ -65,6 +68,7 @@ export function buildGroupCtx(chat: GroupChat, mode: Mode = 'nice', me?: number)
     msgs: chat.msgs,
     text: chat.msgs.filter((m) => m.kind === 'text'),
     prev: chat.prev.filter((m) => m.day.slice(5) <= last),
+    closeness: null,
     count: new Array(n).fill(0),
     words: new Array(n).fill(0),
     starts: new Array(n).fill(0),
@@ -72,6 +76,7 @@ export function buildGroupCtx(chat: GroupChat, mode: Mode = 'nice', me?: number)
     days: new Map(),
     hours: new Array(24).fill(0),
   };
+  ctx.closeness = closeness(ctx.prev, ctx.msgs, n, 30);
   chat.msgs.forEach((m, i) => {
     ctx.count[m.who]++;
     ctx.words[m.who] += words(m.text).length;
@@ -738,10 +743,11 @@ const streak: GCandidate = (ctx) => {
 // ---------- year over year ----------
 
 const GROUP_TIERS: { min: number; nice: string; roast: string; mascot: Mascot }[] = [
-  { min: 0.2, nice: 'Thriving', roast: 'Too much yap', mascot: 'yappy' },
-  { min: -0.2, nice: 'Thriving', roast: 'Still alive', mascot: 'yappy' },
-  { min: -0.5, nice: 'Taking it slow', roast: 'On life support', mascot: 'sloth' },
-  { min: -Infinity, nice: 'A quieter year', roast: 'RIP', mascot: 'ghost' },
+  { min: STRONG, nice: 'Growing closer', roast: 'Too much yap', mascot: 'magnet' },
+  { min: STEADY, nice: 'Growing closer', roast: 'Can’t stop, won’t stop', mascot: 'magnet' },
+  { min: -STEADY + 1e-9, nice: 'Thriving', roast: 'Still alive', mascot: 'yappy' },
+  { min: -STRONG + 1e-9, nice: 'Growing apart, a little', roast: 'On life support', mascot: 'ice' },
+  { min: -Infinity, nice: 'Growing apart', roast: 'RIP', mascot: 'ice' },
 ];
 
 const shareOf = (msgs: Msg[], n: number) => {
@@ -751,26 +757,44 @@ const shareOf = (msgs: Msg[], n: number) => {
 };
 
 const yoy: GCandidate = (ctx) => {
-  if (ctx.prev.length < 30) return null;
+  const c = ctx.closeness;
+  if (!c) return null;
   const year = ctx.chat.year;
-  const now = ctx.msgs.length,
-    before = ctx.prev.length;
-  const change = now / before - 1;
-  const tier = GROUP_TIERS.find((t) => change >= t.min)!;
+  const tier = GROUP_TIERS.find((t) => c.score >= t.min)!;
   return {
     id: 'g-yoy',
     group: 'yoy',
     fixed: false,
     score: 1,
     mascot: tier.mascot,
-    kicker: `${year - 1} vs ${year}`,
-    big: `${change >= 0 ? '+' : ''}${Math.round(change * 100)}%`,
+    kicker: `${year - 1} vs ${year} · closeness`,
+    big: `${c.score >= 0 ? '+' : ''}${Math.round(c.score * 100)}%`,
     title: ctx.roast ? tier.roast : tier.nice,
-    body: `${fmt(now)} messages this year, vs ${fmt(before)} by the same day in ${year - 1}.`,
-    bars: [
-      { label: String(year - 1), value: before, display: fmt(before) },
-      { label: String(year), value: now, display: fmt(now) },
-    ],
+    body: `${fmt(ctx.msgs.length)} messages this year, vs ${fmt(ctx.prev.length)} by the same day in ${year - 1}.`,
+  };
+};
+
+const CHANGE_TITLES: Record<Verdict, [string, string]> = {
+  closer: ['Here’s the proof', 'The receipts'],
+  steady: ['Some up, some down', 'Swings and roundabouts'],
+  apart: ['Where it slipped', 'The evidence'],
+};
+
+const whatChanged: GCandidate = (ctx) => {
+  const c = ctx.closeness;
+  if (!c) return null;
+  const rows = changeRows(c);
+  if (rows.length < 3) return null;
+  const year = ctx.chat.year;
+  return {
+    id: 'g-what-changed',
+    group: 'yoy',
+    fixed: false,
+    score: 1,
+    mascot: GROUP_TIERS.find((t) => c.score >= t.min)!.mascot,
+    kicker: `What changed since ${year - 1}`,
+    title: CHANGE_TITLES[verdictOf(c.score)][ctx.roast ? 1 : 0],
+    lists: [{ who: `${year - 1} → ${year}, same dates`, ranked: false, items: rows }],
   };
 };
 
@@ -841,6 +865,7 @@ export const GROUP_CANDIDATES: GCandidate[] = [
   chaosDay,
   streak,
   yoy,
+  whatChanged,
   mia,
   rising,
 ];
@@ -873,6 +898,7 @@ export const GROUP_TONE: Record<string, Tone> = {
   'g-chaos-day': 'nice',
   'g-streak': 'nice',
   'g-yoy': 'both',
+  'g-what-changed': 'both',
   'g-mia': 'roast',
   'g-rising': 'nice',
 };
@@ -895,7 +921,8 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
     .filter((d): d is GDraft => d !== null && fits(GROUP_TONE[d.id]))
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
-  const v = choose(pool, mode, ['g-you', 'g-yoy'], variable);
+  const v = choose(pool, mode, ['g-yoy', 'g-what-changed', 'g-you'], variable);
+  const { lead, rest } = splitLead(v);
   const slides = layout(
     {
       intro: dress(ctx, intro(ctx)),
@@ -904,7 +931,8 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
       vocab: dress(ctx, vocab(ctx)),
       finale: dress(ctx, finale(ctx, v)),
     },
-    v,
+    rest,
+    lead,
   );
   return { mode, slides: spreadThemes(slides), pool };
 }

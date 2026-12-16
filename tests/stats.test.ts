@@ -90,7 +90,7 @@ describe('pickSlides', () => {
     const { slides } = pickSlides(busy());
     for (const s of slides) {
       if (s.id === 'clock') expect(['owl', 'kopi']).toContain(s.mascot);
-      else if (s.id === 'yoy')
+      else if (s.id === 'yoy' || s.id === 'what-changed')
         continue; // the mascot follows the verdict
       else expect(s.mascot).toBe(SLIDE_MASCOT[s.id]);
     }
@@ -147,7 +147,8 @@ describe('deck length', () => {
     const ids = pickSlides(chat, 'mix', 9)
       .slides.map((s) => (s.fixed ? s.id : '.'))
       .join(' ');
-    expect(ids).toBe('intro yapper . . . clock . . . vocab . . . finale');
+    // Year over year leads, right after the intro; the rest are spread out.
+    expect(ids).toBe('intro . yapper . . . clock . . . vocab . . finale');
   });
 
   it('keeps the mix split at about 40% sweet, 60% savage', () => {

@@ -142,11 +142,18 @@ const PHRASES: Record<SignalKey, [string, string]> = {
   night: ['more late-night yaps', 'fewer late-night yaps'],
 };
 
+/** Bar heights for last year and this year, longer = closer (so reply time is flipped). */
+function spark(s: Signal): [number, number] {
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  if (s.key !== 'replies') return [r(s.before), r(s.after)];
+  return [r(1 / Math.max(s.before, 60)), r(1 / Math.max(s.after, 60))];
+}
+
 /** One row of the "what changed" list, biggest moves first. A flat signal (under 5%) is left out. */
-export function changeRows(c: Closeness, max = 5): { text: string; count: string }[] {
+export function changeRows(c: Closeness, max = 5): { text: string; count: string; spark: [number, number] }[] {
   return c.signals
     .filter((s) => Math.abs(s.change) >= 0.05)
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
     .slice(0, max)
-    .map((s) => ({ count: arrow(s.change), text: PHRASES[s.key][s.change >= 0 ? 0 : 1] }));
+    .map((s) => ({ count: arrow(s.change), text: PHRASES[s.key][s.change >= 0 ? 0 : 1], spark: spark(s) }));
 }

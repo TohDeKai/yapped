@@ -63,8 +63,44 @@ function bars(s: Slide): HTMLElement | null {
   );
 }
 
-function chart(s: Slide): HTMLElement | null {
+const SVG = 'http://www.w3.org/2000/svg';
+function svgEl(tag: string, attrs: Record<string, string | number>): SVGElement {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+
+/** Messages a day, by month: last year dashed and faint, this year bold, with a dot on the latest month. */
+function trend(values: number[], prev: number[], year: number): HTMLElement {
+  const w = 888;
+  const h = 300;
+  const pad = 14;
+  const n = Math.max(values.length, 1);
+  const max = Math.max(...values, ...prev, 1);
+  const x = (i: number) => (n === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / (n - 1));
+  const y = (v: number) => h - pad - (v * (h - 2 * pad)) / max;
+  const line = (vs: number[]) => vs.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+  const svg = svgEl('svg', { viewBox: `0 0 ${w} ${h}`, class: 'trend-svg' });
+  svg.append(svgEl('path', { d: line(prev), class: 'trend-prev' }), svgEl('path', { d: line(values), class: 'trend-now', pathLength: 1 }));
+  const last = values.length - 1;
+  if (last >= 0) svg.append(svgEl('circle', { cx: x(last), cy: y(values[last]), r: 16, class: 'trend-dot' }));
+  const labels = el('div', 'trend-labels', ...values.map((_, i) => el('span', '', MONTH_LETTERS[i] ?? '')));
+  const legend = el(
+    'div',
+    'trend-legend',
+    el('span', 'key key-prev', String(year - 1)),
+    el('span', 'key key-now', String(year)),
+    el('span', 'trend-unit', 'messages a day'),
+  );
+  const wrap = el('div', 'chart chart-trend', legend, svg as unknown as HTMLElement, labels);
+  return wrap;
+}
+
+function chart(s: Slide, year: number): HTMLElement | null {
   if (!s.chart) return null;
+  if (s.chart.kind === 'trend') return trend(s.chart.values, s.chart.prev ?? [], year);
   const { values, highlight, kind } = s.chart;
   const max = Math.max(...values, 1);
   const labels =
@@ -95,9 +131,10 @@ const len = (t: string) => [...t].length;
 export function listFontSize(l: SlideList, cols: number): number {
   const colW = (CONTENT_W - COL_GAP * (cols - 1)) / cols;
   const rows = [...l.items, ...(l.emoji ? [l.emoji] : [])];
+  const spark = rows.some((r) => r.spark) ? 3.4 : 0; // the before/after pair at the end of the row
   const em = Math.max(
     ...rows.map((r) => {
-      if (l.ranked === false) return 0.64 * len((r.count ?? '') + r.text) + 0.3; // "157 messages"
+      if (l.ranked === false) return 0.64 * len((r.count ?? '') + r.text) + 0.3 + spark; // "157 messages"
       const count = r.count ? 0.36 * len(r.count) + 0.4 : 0; // count is set at 0.6em
       return 1.3 + 0.64 * len(r.text) + count;
     }),
@@ -110,7 +147,19 @@ export function listFontSize(l: SlideList, cols: number): number {
 function row(r: ListRow, ranked: boolean): HTMLElement {
   const text = el('span', 'li-text', r.text);
   const count = r.count ? el('span', 'li-count', r.count) : null;
-  return ranked ? el('li', '', text, count) : el('li', '', count, text);
+  return ranked ? el('li', '', text, count) : el('li', '', count, text, sparkEl(r.spark));
+}
+
+/** Last year (faint) over this year (bold), as two short bars. */
+function sparkEl(pair?: [number, number]): HTMLElement | null {
+  if (!pair) return null;
+  const max = Math.max(...pair, 1e-9);
+  const bar = (v: number, cls: string) => {
+    const b = el('span', cls);
+    b.style.setProperty('--w', `${Math.max(8, (100 * v) / max)}%`);
+    return b;
+  };
+  return el('span', 'spark', bar(pair[0], 'spark-prev'), bar(pair[1], 'spark-now'));
 }
 
 function lists(s: Slide): HTMLElement | null {
@@ -136,7 +185,7 @@ export function renderSlide(s: Slide, _index: number, year: number): HTMLElement
   const many = (s.bars?.length ?? 0) > 3;
   const big = s.big && !many ? el('div', 'big', s.big) : null;
   if (big) big.style.fontSize = `${bigSize(s.big!)}px`;
-  const data = bars(s) ?? chart(s) ?? lists(s);
+  const data = bars(s) ?? chart(s, year) ?? lists(s);
   const root = el(
     'div',
     `slide theme-${s.theme} slide-${s.id}${data ? ' has-data' : ''}${many ? ' many-bars' : ''}`,

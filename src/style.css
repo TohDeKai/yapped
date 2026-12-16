@@ -1166,6 +1166,107 @@ body.busy .drop {
   }
 }
 
+/* chart: trend, messages a day by month, last year vs this year */
+.chart.chart-trend {
+  display: block;
+  height: auto;
+}
+.trend-legend {
+  display: flex;
+  gap: 36px;
+  align-items: center;
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+.trend-legend .key::before {
+  content: "";
+  display: inline-block;
+  width: 56px;
+  height: 0;
+  margin-right: 14px;
+  vertical-align: middle;
+  border-top: 10px solid var(--fg);
+  border-radius: 5px;
+}
+.trend-legend .key-prev {
+  opacity: 0.55;
+}
+.trend-legend .key-prev::before {
+  border-top: 8px dashed var(--fg);
+}
+.trend-unit {
+  margin-left: auto;
+  opacity: 0.6;
+  font-weight: 500;
+}
+.trend-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.trend-prev,
+.trend-now {
+  fill: none;
+  stroke: var(--fg);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trend-prev {
+  stroke-width: 7;
+  stroke-dasharray: 4 18;
+  opacity: 0.45;
+}
+.trend-now {
+  stroke-width: 12;
+  stroke-dasharray: 1;
+  animation: draw 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
+}
+.trend-dot {
+  fill: var(--fg);
+  stroke: var(--bg, #fff);
+  stroke-width: 6;
+}
+.trend-labels {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0 0;
+  font-size: 30px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.trend-labels span {
+  width: 28px;
+  text-align: center;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* before/after pair at the end of a "what changed" row */
+.spark {
+  flex: none;
+  margin-left: auto;
+  align-self: center;
+  width: 3em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12em;
+}
+.spark span {
+  display: block;
+  height: 0.3em;
+  width: var(--w);
+  border-radius: 0.15em;
+  background: var(--fg);
+}
+.spark .spark-prev {
+  opacity: 0.35;
+}
+
 /* chart: hours or months */
 .chart {
   display: flex;

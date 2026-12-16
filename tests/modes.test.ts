@@ -126,6 +126,36 @@ describe('closeness (year over year)', () => {
     expect(d.body).toBe('600 messages this year, vs 1,500 by the same day in 2025.');
   });
 
+  it('graphs messages a day by month, last year against this year', () => {
+    const chart = yoyOf(twoYears(10, 4))!.chart!;
+    expect(chart.kind).toBe('trend');
+    // 150 days from 1 Jan, to 30 May: an unfinished May is still a fair 4 a day.
+    expect(chart.values).toEqual([4, 4, 4, 4, 4]);
+    expect(chart.prev).toEqual([10, 10, 10, 10, 10]);
+  });
+
+  it('puts the stock ticker mascots on what changed', () => {
+    const d = (raw: unknown[]) =>
+      CANDIDATES.map((c) => c(buildCtx(parseExport(exportOf(raw), 2026)))).find((x) => x?.id === 'what-changed');
+    const close: unknown[] = [];
+    for (let d = 0; d < 150; d++) {
+      const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+      for (let i = 0; i < 6; i++) close.push(msg({ from: i % 2 ? THEM : ME, at: `${day}T0${i}:00:00` }));
+    }
+    const sparse = steady(2025, 2).filter((_, i) => i % 6 < 2);
+    expect(d([...sparse, ...close])!.mascot).toBe('stonks');
+    expect(
+      d([
+        ...close.map((m: any) => ({
+          ...m,
+          date: m.date.replace('2026', '2025'),
+          date_unixtime: String(Date.parse(m.date.replace('2026', '2025') + 'Z') / 1000),
+        })),
+        ...steady(2026, 2).filter((_, i) => i % 6 < 2),
+      ])!.mascot,
+    ).toBe('crash');
+  });
+
   it('is a new friend when the chat started this year', () => {
     const chat = parseExport(exportOf(steady(2026, 6)), 2026);
     expect(yoyOf(chat)!.title).toBe('New friend unlocked');

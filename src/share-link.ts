@@ -143,12 +143,14 @@ function validSlide(v: any): v is Packed {
   }
   if (v.chart !== undefined) {
     const c = v.chart;
-    if (!c || (c.kind !== 'hours' && c.kind !== 'months') || !Array.isArray(c.values) || c.values.length > 24) return false;
+    if (!c || !['hours', 'months', 'trend'].includes(c.kind) || !Array.isArray(c.values) || c.values.length > 24) return false;
     if (!c.values.every(isNum) || !isNum(c.highlight)) return false;
+    if (c.prev !== undefined && (!Array.isArray(c.prev) || c.prev.length > 12 || !c.prev.every(isNum))) return false;
   }
   if (v.lists !== undefined) {
     if (!Array.isArray(v.lists) || v.lists.length > 2) return false;
-    const row = (r: any) => r && typeof r === 'object' && isStr(r.text, 120) && optStr(r.count);
+    const spark = (x: any) => x === undefined || (Array.isArray(x) && x.length === 2 && x.every(isNum));
+    const row = (r: any) => r && typeof r === 'object' && isStr(r.text, 120) && optStr(r.count) && spark(r.spark);
     const list = (l: any) =>
       l &&
       isStr(l.who, 80) &&

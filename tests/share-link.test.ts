@@ -33,6 +33,23 @@ describe('base43', () => {
 });
 
 describe('story links (watch on your phone)', () => {
+  it('carries the trend graph and the before/after pairs', async () => {
+    const base = story().slides[0];
+    const slides = [
+      { ...base, id: 'yoy', chart: { kind: 'trend' as const, values: [5, 9, 12], prev: [10, 8, 4], highlight: -1 } },
+      {
+        ...base,
+        id: 'what-changed',
+        lists: [
+          { who: '2025 → 2026', ranked: false, items: [{ text: 'more messages', count: '↑ 32%', spark: [100, 132] as [number, number] }] },
+        ],
+      },
+    ];
+    const back = await decodeStory(await encodeStory({ year: 2026, slides }));
+    expect(back!.slides[0].chart).toEqual(slides[0].chart);
+    expect(back!.slides[1].lists).toEqual(slides[1].lists);
+  });
+
   it('carries a 20-story deck', async () => {
     const chat = parseExport(exportOf([...busyYear(2025), ...busyYear(2026)]), 2026);
     const slides = pickSlides(chat, 'mix', 15).slides;

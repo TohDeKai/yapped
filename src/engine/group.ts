@@ -23,6 +23,7 @@ import {
   secs,
   spreadThemes,
   splitLead,
+  trendChart,
   sum,
   times,
   topOf,
@@ -771,6 +772,7 @@ const yoy: GCandidate = (ctx) => {
     big: `${c.score >= 0 ? '+' : ''}${Math.round(c.score * 100)}%`,
     title: ctx.roast ? tier.roast : tier.nice,
     body: `${fmt(ctx.msgs.length)} messages this year, vs ${fmt(ctx.prev.length)} by the same day in ${year - 1}.`,
+    chart: trendChart(ctx.prev, ctx.msgs),
   };
 };
 
@@ -791,12 +793,18 @@ const whatChanged: GCandidate = (ctx) => {
     group: 'yoy',
     fixed: false,
     score: 1,
-    mascot: GROUP_TIERS.find((t) => c.score >= t.min)!.mascot,
+    mascot: c.score >= 0 ? 'stonks' : 'crash',
     kicker: `What changed since ${year - 1}`,
     title: CHANGE_TITLES[verdictOf(c.score)][ctx.roast ? 1 : 0],
     lists: [{ who: `${year - 1} → ${year}, same dates`, ranked: false, items: rows }],
   };
 };
+
+/** Share of the chat last year vs this year, as two bars. */
+const yearBars = (ctx: GroupCtx, then: number, now: number): Bar[] => [
+  { label: String(ctx.chat.year - 1), value: then, display: `${then}%` },
+  { label: String(ctx.chat.year), value: now, display: `${now}%` },
+];
 
 const mia: GCandidate = (ctx) => {
   if (ctx.prev.length < 30) return null;
@@ -810,11 +818,11 @@ const mia: GCandidate = (ctx) => {
     group: 'yoy',
     fixed: false,
     score: 0.3 + sat(drop[w], 20) * 0.6,
-    mascot: 'ghost',
     kicker: 'Who went MIA',
     big: `${then[w]}% → ${now[w]}%`,
     title: `${ctx.name(w)} went from ${then[w]}% of the chat to ${now[w]}%`,
     body: 'Last seen: recently. Last typed: not so much.',
+    bars: yearBars(ctx, then[w], now[w]),
   };
 };
 
@@ -834,6 +842,7 @@ const rising: GCandidate = (ctx) => {
     big: `+${gain[w]} pts`,
     title: `${ctx.name(w)} went from ${then[w]}% to ${now[w]}%`,
     body: 'Found their voice this year.',
+    bars: yearBars(ctx, then[w], now[w]),
   };
 };
 

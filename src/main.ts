@@ -13,8 +13,11 @@ import { el } from './ui/slide';
 import { MODE_INFO, renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from './ui/screens';
 import { startViewer } from './ui/viewer';
 import { renderAbout } from './ui/about';
+import { createNav } from './nav';
 
 const app = document.getElementById('app')!;
+// Each step gets a history entry, so Back goes to the step before instead of off the site.
+const nav = createNav(history);
 const siteUrl = () => SITE_URL || location.origin + location.pathname;
 
 function errorText(e: unknown): string {
@@ -31,7 +34,10 @@ function toast(msg: string) {
 }
 
 function landing(error?: string) {
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  nav.home(() => drawLanding(error), location.pathname + location.search);
+}
+
+function drawLanding(error?: string): undefined {
   const phone = isPhone();
   const linkText = { title: 'Yapped: make your Telegram Wrapped on a laptop' };
   app.replaceChildren(
@@ -50,7 +56,10 @@ function landing(error?: string) {
       },
     ),
   );
-  window.scrollTo(0, 0);
+  // An error sits by the drop zone, often below the fold: bring it into view.
+  const shown = error && app.querySelector('.error');
+  if (shown) shown.scrollIntoView({ block: 'center' });
+  else window.scrollTo(0, 0);
 }
 
 async function load(file: File) {
@@ -58,23 +67,25 @@ async function load(file: File) {
   try {
     const chat = parseAnyExport(JSON.parse(await file.text()), WRAP_YEAR);
     if (isGroup(chat)) {
-      app.replaceChildren(
-        renderMemberPicker({
-          title: chat.title,
-          year: chat.year,
-          members: chat.members,
-          bots: chat.bots,
-          onPick: (me, leaveOut) => {
-            try {
-              const { chat: kept, index } = withoutMembers(chat, leaveOut);
-              pickMode(kept, me === undefined ? undefined : index(me));
-            } catch (e) {
-              landing(errorText(e));
-            }
-          },
-        }),
-      );
-      window.scrollTo(0, 0);
+      nav.push(() => {
+        app.replaceChildren(
+          renderMemberPicker({
+            title: chat.title,
+            year: chat.year,
+            members: chat.members,
+            bots: chat.bots,
+            onPick: (me, leaveOut) => {
+              try {
+                const { chat: kept, index } = withoutMembers(chat, leaveOut);
+                pickMode(kept, me === undefined ? undefined : index(me));
+              } catch (e) {
+                landing(errorText(e));
+              }
+            },
+          }),
+        );
+        window.scrollTo(0, 0);
+      });
     } else pickMode(chat);
   } catch (e) {
     landing(errorText(e));
@@ -85,10 +96,11 @@ async function load(file: File) {
 
 function pickMode(chat: Chat | GroupChat, me?: number) {
   const who = isGroup(chat) ? chat.title : `${chat.people[0]} and ${chat.people[1]}`;
-  app.replaceChildren(
-    renderModePicker({ who, year: chat.year, available: available(chat, me), onPick: (mode, count) => begin(chat, mode, count, me) }),
-  );
-  window.scrollTo(0, 0);
+  const most = available(chat, me);
+  nav.push(() => {
+    app.replaceChildren(renderModePicker({ who, year: chat.year, available: most, onPick: (mode, count) => begin(chat, mode, count, me) }));
+    window.scrollTo(0, 0);
+  });
 }
 
 /** The other version(s) offered at the end of each mode. */
@@ -128,44 +140,50 @@ function flipTo(story: SharedStory, mode: Mode): SharedStory {
   return { year: story.year, mode, slides: slides!, alts };
 }
 
-function watch(story: SharedStory, who?: string) {
-  startViewer(app, story.slides, story.year, () => landing(), {
-    endExtras: (visible) => [
-      ...(story.mode ? FLIPS[story.mode] : [])
-        .filter((m) => story.alts?.[m])
-        .map((m) => {
-          const b = el('button', `btn flip flip-${m}`, `Watch the ${MODE_INFO[m].name} version`);
-          b.addEventListener('click', () => watch(flipTo(story, m), who));
-          return b;
-        }),
-      ...(who && !isPhone()
-        ? [el('button', 'btn ghost', 'Watch on your phone')].map((b) => {
-            b.addEventListener('click', () => handoff({ ...story, slides: visible }, who));
+/** Plays a story. `home` = opened from a story link, so the URL already describes it. */
+function watch(story: SharedStory, who?: string, home = false) {
+  const play = () =>
+    startViewer(app, story.slides, story.year, () => landing(), {
+      endExtras: (visible) => [
+        ...(story.mode ? FLIPS[story.mode] : [])
+          .filter((m) => story.alts?.[m])
+          .map((m) => {
+            const b = el('button', `btn flip flip-${m}`, `Watch the ${MODE_INFO[m].name} version`);
+            b.addEventListener('click', () => watch(flipTo(story, m), who));
             return b;
-          })
-        : []),
-    ],
-  });
+          }),
+        ...(who && !isPhone()
+          ? [el('button', 'btn ghost', 'Watch on your phone')].map((b) => {
+              b.addEventListener('click', () => handoff({ ...story, slides: visible }, who));
+              return b;
+            })
+          : []),
+      ],
+    });
+  if (home) nav.home(play);
+  else nav.push(play);
 }
 
 async function handoff(story: SharedStory, who: string) {
   const url = await storyUrl(siteUrl(), story);
   const qr = await qrSvg(await qrStoryUrl(siteUrl(), story));
-  app.replaceChildren(
-    renderHandoff({
-      who,
-      year: story.year,
-      count: story.slides.length,
-      url,
-      qr,
-      onCopy: async () => {
-        const r = await sendLink(url, navigator, { copyOnly: true });
-        toast(r === 'copied' ? 'Link copied. Keep it to yourself!' : 'Couldn’t copy the link.');
-      },
-      onWatchHere: () => watch(story, who),
-    }),
-  );
-  window.scrollTo(0, 0);
+  nav.push(() => {
+    app.replaceChildren(
+      renderHandoff({
+        who,
+        year: story.year,
+        count: story.slides.length,
+        url,
+        qr,
+        onCopy: async () => {
+          const r = await sendLink(url, navigator, { copyOnly: true });
+          toast(r === 'copied' ? 'Link copied. Keep it to yourself!' : 'Couldn’t copy the link.');
+        },
+        onWatchHere: () => watch(story, who),
+      }),
+    );
+    window.scrollTo(0, 0);
+  });
 }
 
 // Drop result.json anywhere on the landing page.
@@ -185,19 +203,24 @@ window.addEventListener('drop', (e) => {
 });
 
 function about() {
-  app.replaceChildren(renderAbout());
-  window.scrollTo(0, 0);
+  nav.home(() => {
+    app.replaceChildren(renderAbout());
+    window.scrollTo(0, 0);
+  });
 }
 
 async function route() {
   if (location.hash === '#about') return about();
   if (location.hash.startsWith('#s=')) {
     const shared = await decodeStory(location.hash);
-    if (shared) return watch(shared);
+    if (shared) return watch(shared, undefined, true);
     return landing('That story link is broken or incomplete. Ask for it again, or make your own below.');
   }
   landing();
 }
 
-window.addEventListener('hashchange', route);
+// Fires for Back/Forward and for #about-style links.
+window.addEventListener('popstate', (e) => {
+  if (!nav.pop(e.state)) route();
+});
 route();

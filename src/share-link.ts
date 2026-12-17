@@ -10,6 +10,7 @@
 
 import { unzlibSync, zlibSync } from 'fflate';
 import { fromBase43, toBase43 } from './base43';
+import { validDayDots } from './engine/layouts';
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
 import { MAX_STORIES, type Mode, type Slide } from './engine/stats';
 import { DICT as DICT_V2 } from './share-dict/v2';
@@ -34,11 +35,11 @@ export interface SharedStory {
 }
 
 // Only what's needed to draw a slide.
-type Packed = Pick<Slide, 'id' | 'fixed' | 'theme' | 'mascot' | 'kicker' | 'title' | 'big' | 'body' | 'bars' | 'chart' | 'lists'>;
+type Packed = Pick<Slide, 'id' | 'fixed' | 'theme' | 'mascot' | 'kicker' | 'title' | 'big' | 'body' | 'bars' | 'chart' | 'lists' | 'days'>;
 
 function pack(s: Slide): Packed {
-  const { id, fixed, theme, mascot, kicker, title, big, body, bars, chart, lists } = s;
-  return { id, fixed, theme, mascot, kicker, title, big, body, bars, chart, lists };
+  const { id, fixed, theme, mascot, kicker, title, big, body, bars, chart, lists, days } = s;
+  return { id, fixed, theme, mascot, kicker, title, big, body, bars, chart, lists, days };
 }
 
 async function deflate(text: string): Promise<Uint8Array> {
@@ -161,6 +162,7 @@ function validSlide(v: any): v is Packed {
       (l.emoji === undefined || row(l.emoji));
     if (!v.lists.every(list)) return false;
   }
+  if (v.days !== undefined && !validDayDots(v.days)) return false;
   return true;
 }
 

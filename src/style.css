@@ -2015,3 +2015,441 @@ a.btn {
     gap: 22px 12px;
   }
 }
+
+/* ---------- layouts other than classic (src/ui/layouts.ts) ---------- */
+
+.sticker svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(10px 0 0 #fff) drop-shadow(-10px 0 0 #fff) drop-shadow(0 10px 0 #fff) drop-shadow(0 -10px 0 #fff)
+    drop-shadow(0 24px 0 rgba(11, 11, 15, 0.35));
+}
+
+/* versus: the slide split on a slant, one person per half */
+.layout-versus {
+  --bg: var(--midnight);
+  padding: 0;
+  gap: 0;
+}
+.vs-wrap {
+  position: absolute;
+  inset: 0;
+}
+.vs-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1060px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 96px;
+  color: var(--midnight);
+}
+.vs-mint {
+  background: var(--mint);
+}
+.vs-pink {
+  background: var(--bubblegum);
+}
+.vs-blue {
+  background: var(--tick);
+}
+.vs-kaya {
+  background: var(--kaya);
+}
+.vs-chilli {
+  background: var(--chilli);
+}
+.vs-a {
+  top: 0;
+  padding-top: 270px;
+  clip-path: polygon(0 0, 100% 0, 100% 74%, 0 100%);
+}
+.vs-b {
+  bottom: 0;
+  padding-bottom: 230px;
+  justify-content: flex-end;
+  align-items: flex-end;
+  text-align: right;
+  clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 100%);
+}
+.vs-kicker {
+  position: absolute;
+  top: 120px;
+  left: 96px;
+  z-index: 2;
+  color: var(--midnight);
+}
+.vs-name {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 96px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-num {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  margin-top: 8px;
+  white-space: nowrap;
+}
+.vs-num small {
+  font-size: 0.3em;
+  letter-spacing: -0.02em;
+  margin-left: 0.15em;
+}
+.vs-a .vs-name {
+  max-width: 600px;
+}
+.vs-a .title {
+  margin-top: 28px;
+  font-size: 58px;
+  max-width: 560px;
+}
+.vs-body {
+  margin-top: 24px;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 680px;
+}
+.vs-badge {
+  position: absolute;
+  left: 840px;
+  top: 846px;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: var(--kaya);
+  border: 12px solid var(--midnight);
+  display: grid;
+  place-items: center;
+  font: 800 104px var(--display);
+  color: var(--midnight);
+  z-index: 3;
+}
+.vs-mascot {
+  position: absolute;
+  right: 50px;
+  top: 250px;
+  width: 290px;
+  transform: rotate(8deg);
+  z-index: 2;
+}
+.layout-versus .footer {
+  position: absolute;
+  left: 96px;
+  right: 96px;
+  bottom: 84px;
+  color: var(--midnight);
+}
+.layout-versus .wordmark .dot {
+  color: var(--cloud);
+}
+
+/* towers: two tall bars, the mascot perched on the winner */
+.towers {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 56px;
+  align-items: flex-end;
+  padding: 0 40px;
+}
+.tw {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.tw-col {
+  position: relative;
+  width: 100%;
+  height: var(--h);
+  background: var(--fg);
+  border-radius: 40px 40px 0 0;
+  transform-origin: bottom;
+  animation: rise 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) var(--d) both;
+}
+.tw-lo .tw-col {
+  opacity: 0.3;
+}
+.tw-val {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 120px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  margin-bottom: 20px;
+  white-space: nowrap;
+}
+.tw-col .tw-val {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  color: var(--bg);
+}
+.tw-who {
+  font-size: 56px;
+  font-weight: 700;
+  margin-top: 24px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tw-perch {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 230px;
+  transform: translate(-50%, 24px) rotate(-6deg);
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* dots: one square per day, a row per month */
+.layout-dots {
+  --bg: var(--midnight);
+  --fg: var(--cloud);
+  --accent: var(--mint);
+}
+.dots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: center;
+  margin: auto 0;
+}
+.dots-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.dots-m {
+  width: 44px;
+  font: 800 30px var(--display);
+  opacity: 0.6;
+}
+.dots i {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #ffffff14;
+  flex: none;
+}
+.dots i.na {
+  background: transparent;
+}
+.dots i.on {
+  background: #7cffb266;
+}
+.dots i.hi {
+  background: var(--mint);
+}
+.dots i.gap {
+  background: var(--chilli);
+}
+.dots-key {
+  display: flex;
+  gap: 40px;
+  margin-top: 24px;
+  padding-left: 49px;
+  font-size: 36px;
+  font-weight: 700;
+}
+.dots-key span::before {
+  content: "";
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  margin-right: 12px;
+  vertical-align: -4px;
+}
+.dots-key .k-on::before {
+  background: #7cffb266;
+}
+.dots-key .k-hi::before {
+  background: var(--mint);
+}
+.dots-key .k-gap::before {
+  background: var(--chilli);
+}
+
+/* bubble: the word in a giant speech bubble */
+.layout-bubble {
+  gap: 0;
+}
+.speech {
+  position: relative;
+  margin-top: 70px;
+  background: var(--cloud);
+  color: var(--midnight);
+  border: 12px solid var(--midnight);
+  border-radius: 110px;
+  padding: 70px 70px 80px;
+  box-shadow: 0 26px 0 rgba(11, 11, 15, 0.35);
+}
+.speech::after {
+  content: "";
+  position: absolute;
+  left: 120px;
+  bottom: -110px;
+  width: 120px;
+  height: 120px;
+  background: var(--cloud);
+  border: 12px solid var(--midnight);
+  border-top: 0;
+  border-right: 0;
+  transform: skewY(-38deg);
+  border-bottom-left-radius: 18px;
+}
+.speech::before {
+  content: "";
+  position: absolute;
+  left: 132px;
+  bottom: -12px;
+  width: 118px;
+  height: 40px;
+  background: var(--cloud);
+  z-index: 1;
+}
+.shout {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+.layout-bubble .title {
+  margin-top: 170px;
+  font-size: 64px;
+  max-width: 620px;
+}
+.bubble-body {
+  margin-top: 24px;
+  font-size: 46px;
+  font-weight: 500;
+  line-height: 1.25;
+  max-width: 600px;
+}
+.bubble-mascot {
+  position: absolute;
+  right: 80px;
+  bottom: 230px;
+  width: 320px;
+  transform: rotate(12deg);
+  animation: bob 3s ease-in-out infinite alternate;
+}
+.layout-bubble .footer {
+  margin-top: auto;
+}
+
+/* receipt: the finale, itemised */
+.layout-receipt {
+  --bg: var(--midnight);
+  --fg: var(--cloud);
+  --accent: var(--mint);
+  padding: 110px 100px 84px;
+  justify-content: space-between;
+}
+.paper {
+  background: var(--cloud);
+  color: var(--midnight);
+  padding: 90px 70px;
+  transform: rotate(-1.5deg);
+}
+.paper-logo {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 120px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+.paper-logo .dot {
+  color: var(--bubblegum);
+}
+.paper-meta {
+  text-align: center;
+  font-size: 36px;
+  font-weight: 700;
+  margin-top: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.paper-hr {
+  border-top: 6px dashed var(--midnight);
+  margin: 30px 0;
+}
+.paper-row {
+  display: flex;
+  gap: 32px;
+  font-size: 48px;
+  line-height: 1.65;
+}
+.paper-item {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paper-count {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.paper-total {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 72px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.paper-body {
+  margin-top: 16px;
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.paper-thanks {
+  text-align: center;
+  font-size: 34px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.paper-barcode {
+  height: 110px;
+  margin-top: 30px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--midnight) 0 6px,
+    transparent 6px 10px,
+    var(--midnight) 10px 12px,
+    transparent 12px 20px,
+    var(--midnight) 20px 28px,
+    transparent 28px 32px
+  );
+}
+.layout-receipt .wordmark .dot {
+  color: var(--mint);
+}

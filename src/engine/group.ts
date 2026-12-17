@@ -25,6 +25,9 @@ import {
   sat,
   secs,
   spreadThemes,
+  pinned,
+  RECEIPT_PICKS,
+  silentDays,
   splitLead,
   trendChart,
   sum,
@@ -37,6 +40,7 @@ import {
   type Tone,
   type Wrapped,
 } from './stats';
+import { dayDots, spreadLayouts } from './layouts';
 import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words } from './text';
 
 /** Groups up to this size show everyone on a leaderboard; bigger ones show the top 3. */
@@ -264,7 +268,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
           { text: 'people talking', count: fmt(ctx.n) },
           ...picked
             .filter((s) => !s.fixed && s.big)
-            .slice(0, 2)
+            .slice(0, RECEIPT_PICKS)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
       },
@@ -623,6 +627,7 @@ const dead: GCandidate = (ctx) => {
     big: `${Math.round(days)} days`,
     title: 'of nothing',
     body: `From ${fmtDay(ctx.msgs[best.at - 1].day)} to ${fmtDay(ctx.msgs[best.at].day)}. ${ctx.name(ctx.msgs[best.at].who)} finally broke it.`,
+    days: dayDots(ctx.days.keys(), ctx.chat.year, undefined, silentDays(ctx.msgs[best.at - 1].day, ctx.msgs[best.at].day)),
   };
 };
 
@@ -665,12 +670,17 @@ const chaosDay: GCandidate = (ctx) => {
 const streak: GCandidate = (ctx) => {
   const days = [...ctx.days.keys()].sort();
   let best = 1,
-    run = 1;
+    run = 1,
+    end = days[0];
   for (let i = 1; i < days.length; i++) {
     run = (Date.parse(days[i]) - Date.parse(days[i - 1])) / 86400000 === 1 ? run + 1 : 1;
-    best = Math.max(best, run);
+    if (run > best) {
+      best = run;
+      end = days[i];
+    }
   }
   if (best < 5) return null;
+  const start = new Date(Date.parse(end) - (best - 1) * 86400000).toISOString().slice(0, 10);
   return {
     id: 'g-streak',
     group: 'time',
@@ -680,6 +690,7 @@ const streak: GCandidate = (ctx) => {
     big: `${best} days`,
     title: 'in a row with someone talking',
     body: 'This group does not rest.',
+    days: dayDots(ctx.days.keys(), ctx.chat.year, [start, end]),
   };
 };
 
@@ -953,5 +964,5 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
     rest,
     lead,
   );
-  return { mode, slides: spreadThemes(slides), pool };
+  return { mode, slides: spreadThemes(spreadLayouts(slides, pinned)), pool };
 }

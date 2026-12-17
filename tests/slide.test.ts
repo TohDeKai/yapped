@@ -4,7 +4,7 @@ import type { Slide } from '../src/engine/stats';
 import { H, W, renderSlide } from '../src/ui/slide';
 
 const base: Slide = {
-  id: 'yapper',
+  id: 'stickers', // a classic-layout story
   group: 'fixed',
   fixed: true,
   score: 1,

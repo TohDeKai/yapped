@@ -7,18 +7,22 @@ import { renderAbout } from '../src/ui/about';
 import { renderLanding } from '../src/ui/screens';
 
 const ids = (kind: 'duo' | 'group') => gallery(kind).map((c) => c.slide.id);
+// Only quiet chats get the warm-up story; the demo chats are busy.
+const QUIET_ONLY = new Set(['warm-up', 'g-warm-up']);
 
 describe('story gallery', () => {
   it('shows every 1-on-1 story, both finales, once each', () => {
     const got = ids('duo');
-    for (const id of [...Object.keys(TONE), 'intro', 'yapper', 'clock', 'vocab']) expect(got).toContain(id);
+    for (const id of [...Object.keys(TONE).filter((i) => !QUIET_ONLY.has(i)), 'intro', 'yapper', 'clock', 'vocab'])
+      expect(got).toContain(id);
     expect(got.filter((i) => i === 'finale')).toHaveLength(2);
     expect(new Set(got.filter((i) => i !== 'finale')).size).toBe(got.length - 2);
   });
 
   it('shows every group story', () => {
     const got = ids('group');
-    for (const id of [...Object.keys(GROUP_TONE), 'g-intro', 'g-yappers', 'clock', 'g-vocab', 'g-finale']) expect(got).toContain(id);
+    for (const id of [...Object.keys(GROUP_TONE).filter((i) => !QUIET_ONLY.has(i)), 'g-intro', 'g-yappers', 'clock', 'g-vocab', 'g-finale'])
+      expect(got).toContain(id);
   });
 
   it('stars Rick and Morty, and the group stars the Smiths', () => {

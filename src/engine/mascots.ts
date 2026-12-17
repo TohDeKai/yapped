@@ -101,6 +101,8 @@ export const SLIDE_MASCOT: Record<string, Mascot> = {
   'fake-goodnight': 'owl',
   reaching: 'mrt',
   makan: 'chick',
+  'warm-up': 'chick',
+  'g-warm-up': 'chick',
   '3am-essay': 'book',
   birthday: 'ondeh',
   'me-me-me': 'selfie',

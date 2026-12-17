@@ -9,6 +9,8 @@ import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swea
 import { type DayDots, dayDots, spreadLayouts } from './layouts';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot, type Theme } from './mascots';
 import { type Closeness, MIN_PREV, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
+import { QUIET_MIN_SCORE, isQuiet, starterPack, warmUp, wordRows } from './quiet';
+
 export type { Mascot, Theme };
 
 export interface Bar {
@@ -210,12 +212,16 @@ function countWhere(ctx: Ctx, pred: (m: Msg) => boolean): [number, number] {
 
 // ---------- the 5 fixed slides ----------
 
+function pagesOf(words: number): string {
+  const pages = Math.max(1, Math.round(words / 250));
+  return `About ${pages} ${pages === 1 ? 'page' : 'pages'} of pure yap.`;
+}
+
 function intro(ctx: Ctx): Draft {
   const total = ctx.count[0] + ctx.count[1];
   const w = ctx.wordCount[0] + ctx.wordCount[1];
   const novels = w / 90000;
-  const size =
-    novels >= 1 ? `About ${novels.toFixed(1)} novels of pure yap.` : `About ${Math.max(1, Math.round(w / 250))} pages of pure yap.`;
+  const size = novels >= 1 ? `About ${novels.toFixed(1)} novels of pure yap.` : pagesOf(w);
   return {
     id: 'intro',
     group: 'fixed',
@@ -283,11 +289,9 @@ export function clock(ctx: Pick<Ctx, 'hours'>, kicker = 'When you two text'): Dr
 
 function vocab(ctx: Ctx): Draft {
   const lists = [0, 1].map((w) => {
-    const items = topOf(new Map([...ctx.wordsBy[w]].filter(([k]) => k.length > 1 && !STOPWORDS.has(k) && !/^\d+$/.test(k))), 3).map(
-      ([text, n]) => ({ text, count: `${fmt(n)}×` }),
-    );
+    const top = topOf(new Map([...ctx.wordsBy[w]].filter(([k]) => k.length > 1 && !STOPWORDS.has(k) && !/^\d+$/.test(k))), 3);
     const [em] = topOf(ctx.emojiBy[w], 1);
-    return { who: ctx.name(w), items, ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}) };
+    return { who: ctx.name(w), ...wordRows(top, fmt), ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}) };
   });
   return {
     id: 'vocab',
@@ -327,6 +331,7 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
   ];
   const best = types.sort((a, b) => b.score - a.score)[0];
   const duo = best.score > 0.3 ? best : { name: 'The Chaotic Neutrals', line: 'Impossible to categorise. Just like your chat.', score: 0 };
+  const quiet = isQuiet(ctx) ? starterPack(ctx.chat.year, false) : undefined;
 
   return {
     id: 'finale',
@@ -334,8 +339,8 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
     fixed: true,
     score: 1,
     kicker: `${ctx.A} × ${ctx.B} · ${ctx.chat.year}`,
-    title: duo.name,
-    body: duo.line,
+    title: quiet?.title ?? duo.name,
+    body: quiet?.body ?? duo.line,
     lists: [
       {
         who: 'Your year',
@@ -344,7 +349,7 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
           { text: 'messages', count: fmt(total) },
           { text: 'days talking', count: fmt(ctx.days.size) },
           ...picked
-            .filter((s) => !s.fixed && s.big)
+            .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
             .slice(0, RECEIPT_PICKS)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
@@ -364,7 +369,7 @@ function recap(ctx: Ctx, picked: Slide[]): SlideList {
       { text: 'messages', count: fmt(ctx.msgs.length) },
       { text: 'days talking', count: fmt(ctx.days.size) },
       ...picked
-        .filter((s) => !s.fixed && s.big)
+        .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
         .slice(0, RECEIPT_PICKS)
         .map((s) => ({ text: s.kicker, count: s.big! })),
     ],
@@ -423,14 +428,15 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     best.score > 0.3
       ? best
       : { name: 'Annoyingly healthy', line: 'We looked hard. Nothing to roast. Prescription: none, sadly.', score: 0 };
+  const quiet = isQuiet(ctx) ? starterPack(ctx.chat.year, true) : undefined;
   return {
     id: 'finale',
     group: 'fixed',
     fixed: true,
     score: 1,
     kicker: `${ctx.A} × ${ctx.B} · ${ctx.chat.year}`,
-    title: `Diagnosis: ${dx.name}`,
-    body: dx.line,
+    title: quiet?.title ?? `Diagnosis: ${dx.name}`,
+    body: quiet?.body ?? dx.line,
     lists: [recap(ctx, picked)],
   };
 }
@@ -1481,6 +1487,7 @@ const memeLord: Candidate = (ctx) => {
 
 /** Which modes each story fits. */
 export const TONE: Record<string, Tone> = {
+  'warm-up': 'both',
   yoy: 'both',
   'what-changed': 'both',
   'reply-then-now': 'roast',
@@ -1606,7 +1613,7 @@ export function layout<T>(fixed: { intro: T; yapper: T; clock: T; vocab: T; fina
 }
 
 /** Stories that open the deck, right after the intro, in this order. */
-export const LEAD = ['yoy', 'what-changed', 'g-yoy', 'g-what-changed'];
+export const LEAD = ['warm-up', 'g-warm-up', 'yoy', 'what-changed', 'g-yoy', 'g-what-changed'];
 
 /** Slides that never move when layouts are spread out: the fixed ones and the opening stories. */
 export const pinned = (s: Pick<Slide, 'id' | 'fixed'>) => s.fixed || LEAD.includes(s.id);
@@ -1626,12 +1633,13 @@ export function splitLead<T extends { id: string }>(v: T[]): { lead: T[]; rest: 
 export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_STORIES - FIXED_STORIES): Wrapped {
   const ctx = buildCtx(chat, mode);
   const fits = (t: Tone) => mode === 'mix' || t === 'both' || t === mode;
-  const pool = CANDIDATES.map((c) => c(ctx))
-    .filter((d): d is Draft => d !== null && fits(TONE[d.id]))
+  const quiet = isQuiet(ctx);
+  const drafts = CANDIDATES.map((c) => c(ctx)).filter((d): d is Draft => d !== null && fits(TONE[d.id]));
+  const pool = (quiet ? quietPool(drafts, warmUp('warm-up', ctx.days.size, ctx.chat.year, ctx.roast)) : drafts)
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
 
-  const v = choose(pool, mode, ['yoy', 'what-changed'], variable);
+  const v = choose(pool, mode, ['warm-up', 'yoy', 'what-changed'], variable);
   const { lead, rest } = splitLead(v);
   const finale = mode === 'nice' ? duoFinale : roastFinale;
   const slides = layout(
@@ -1646,6 +1654,16 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_S
     lead,
   );
   return { mode, slides: spreadThemes(spreadLayouts(slides, pinned)), pool };
+}
+
+/**
+ * A quiet chat's pool: the warm-up story in place of "new friend unlocked",
+ * and only stories strong enough to stand on a few hundred messages.
+ */
+export function quietPool<D extends { id: string; score: number; big?: string }>(drafts: D[], warm: D): D[] {
+  const newFriend = (d: D) => (d.id === 'yoy' || d.id === 'g-yoy') && d.big === 'NEW';
+  const lead = (d: D) => LEAD.includes(d.id);
+  return [warm, ...drafts.filter((d) => !newFriend(d) && (lead(d) || d.score >= QUIET_MIN_SCORE))];
 }
 
 /**

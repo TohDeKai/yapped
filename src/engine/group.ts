@@ -26,6 +26,7 @@ import {
   secs,
   spreadThemes,
   pinned,
+  quietPool,
   RECEIPT_PICKS,
   silentDays,
   splitLead,
@@ -42,6 +43,7 @@ import {
 } from './stats';
 import { dayDots, spreadLayouts } from './layouts';
 import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words } from './text';
+import { isQuiet, starterPack, warmUp, wordRows } from './quiet';
 
 /** Groups up to this size show everyone on a leaderboard; bigger ones show the top 3. */
 export const SMALL_GROUP = 5;
@@ -202,7 +204,7 @@ function vocab(ctx: GroupCtx): GDraft {
     lists: [
       {
         who: short(ctx.chat.title, 26),
-        items: topOf(all, 5).map(([text, c]) => ({ text, count: `${fmt(c)}×` })),
+        ...wordRows(topOf(all, 5), fmt),
         ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}),
       },
     ],
@@ -251,14 +253,15 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
           roast: 'Impossible to categorise. Impossible to mute.',
           score: 0,
         };
+  const quiet = isQuiet(ctx) ? starterPack(ctx.chat.year, ctx.roast) : undefined;
   return {
     id: 'g-finale',
     group: 'fixed',
     fixed: true,
     score: 1,
     kicker: [...ctx.chat.title].length > 20 ? short(ctx.chat.title, 26) : `${ctx.chat.title} · ${ctx.chat.year}`,
-    title: ctx.roast ? `Diagnosis: ${t.name}` : t.name,
-    body: ctx.roast ? t.roast : t.nice,
+    title: quiet?.title ?? (ctx.roast ? `Diagnosis: ${t.name}` : t.name),
+    body: quiet?.body ?? (ctx.roast ? t.roast : t.nice),
     lists: [
       {
         who: 'Your year',
@@ -267,7 +270,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
           { text: 'messages', count: fmt(total) },
           { text: 'people talking', count: fmt(ctx.n) },
           ...picked
-            .filter((s) => !s.fixed && s.big)
+            .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
             .slice(0, RECEIPT_PICKS)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
@@ -902,6 +905,7 @@ export const GROUP_CANDIDATES: GCandidate[] = [
 ];
 
 export const GROUP_TONE: Record<string, Tone> = {
+  'g-warm-up': 'both',
   'g-lurker': 'both',
   'g-reviver': 'nice',
   'g-killer': 'roast',
@@ -947,11 +951,11 @@ function dress(ctx: GroupCtx, d: GDraft): Slide {
 export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: number, variable = DEFAULT_STORIES - FIXED_STORIES): Wrapped {
   const ctx = buildGroupCtx(chat, mode, me);
   const fits = (t: Tone) => mode === 'mix' || t === 'both' || t === mode;
-  const pool = GROUP_CANDIDATES.map((c) => c(ctx))
-    .filter((d): d is GDraft => d !== null && fits(GROUP_TONE[d.id]))
+  const drafts = GROUP_CANDIDATES.map((c) => c(ctx)).filter((d): d is GDraft => d !== null && fits(GROUP_TONE[d.id]));
+  const pool = (isQuiet(ctx) ? quietPool(drafts, warmUp('g-warm-up', ctx.days.size, ctx.chat.year, ctx.roast)) : drafts)
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
-  const v = choose(pool, mode, ['g-yoy', 'g-what-changed'], variable);
+  const v = choose(pool, mode, ['g-warm-up', 'g-yoy', 'g-what-changed'], variable);
   const { lead, rest } = splitLead(v);
   const slides = layout(
     {

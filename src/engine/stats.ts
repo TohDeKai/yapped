@@ -6,6 +6,7 @@
 import type { Chat, Msg } from './parse';
 import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words } from './text';
 
+import { type DayDots, dayDots, spreadLayouts } from './layouts';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot, type Theme } from './mascots';
 import { type Closeness, MIN_PREV, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
 export type { Mascot, Theme };
@@ -37,6 +38,8 @@ export interface Slide {
   /** hours / months: one series, `highlight` marks a bar. trend: this year (`values`) over last year (`prev`), by month. */
   chart?: { kind: 'hours' | 'months' | 'trend'; values: number[]; highlight: number; prev?: number[] };
   lists?: SlideList[];
+  /** Which days of the year had messages, for the day-dots layout. */
+  days?: DayDots;
 }
 
 /** One row of a list: a word or label, and its count or value, always on one line. */
@@ -342,13 +345,16 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
           { text: 'days talking', count: fmt(ctx.days.size) },
           ...picked
             .filter((s) => !s.fixed && s.big)
-            .slice(0, 2)
+            .slice(0, RECEIPT_PICKS)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
       },
     ],
   };
 }
+
+/** Stories whose numbers make it onto the finale's receipt. */
+export const RECEIPT_PICKS = 4;
 
 function recap(ctx: Ctx, picked: Slide[]): SlideList {
   return {
@@ -359,7 +365,7 @@ function recap(ctx: Ctx, picked: Slide[]): SlideList {
       { text: 'days talking', count: fmt(ctx.days.size) },
       ...picked
         .filter((s) => !s.fixed && s.big)
-        .slice(0, 2)
+        .slice(0, RECEIPT_PICKS)
         .map((s) => ({ text: s.kicker, count: s.big! })),
     ],
   };
@@ -732,6 +738,7 @@ const streak: Candidate = (ctx) => {
     big: `${best} days`,
     title: 'in a row without missing a day',
     body: `From ${fmtDay(start)} to ${fmtDay(end)}. Snapchat could never.`,
+    days: dayDots(ctx.days.keys(), ctx.chat.year, [start, end]),
   };
 };
 
@@ -753,8 +760,15 @@ const coldWar: Candidate = (ctx) => {
     big: `${Math.round(days)} days`,
     title: 'of total radio silence',
     body: `From ${fmtDay(best.from)} to ${fmtDay(best.to)}. ${ctx.name(breaker.who)} broke it first.`,
+    days: dayDots(ctx.days.keys(), ctx.chat.year, undefined, silentDays(best.from, best.to)),
   };
 };
+
+/** The days strictly between two message days: the silence itself. */
+export function silentDays(from: string, to: string): [string, string] {
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  return [day(Date.parse(from) + 86400000), day(Date.parse(to) - 86400000)];
+}
 
 const chaosDay: Candidate = (ctx) => {
   const [day, n] = topOf(ctx.days, 1)[0];
@@ -1594,6 +1608,9 @@ export function layout<T>(fixed: { intro: T; yapper: T; clock: T; vocab: T; fina
 /** Stories that open the deck, right after the intro, in this order. */
 export const LEAD = ['yoy', 'what-changed', 'g-yoy', 'g-what-changed'];
 
+/** Slides that never move when layouts are spread out: the fixed ones and the opening stories. */
+export const pinned = (s: Pick<Slide, 'id' | 'fixed'>) => s.fixed || LEAD.includes(s.id);
+
 /** Split the picks into the lead stories (in LEAD order) and the rest. */
 export function splitLead<T extends { id: string }>(v: T[]): { lead: T[]; rest: T[] } {
   const lead = LEAD.map((id) => v.find((s) => s.id === id)).filter((s): s is T => s !== undefined);
@@ -1628,7 +1645,7 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_S
     rest,
     lead,
   );
-  return { mode, slides: spreadThemes(slides), pool };
+  return { mode, slides: spreadThemes(spreadLayouts(slides, pinned)), pool };
 }
 
 /**

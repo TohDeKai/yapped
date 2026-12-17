@@ -96,12 +96,26 @@ for (let i = 0; i < ids.length; i++) {
     // The big number must fit on one line, except caps lock's "WHY ARE WE YELLING", which is meant to stack.
     const oneLine =
       window.__slides[i].id === 'caps-lock' ? '.list li, .list-who, .bar-label, .kicker' : '.list li, .list-who, .bar-label, .kicker, .big';
-    for (const e of n.querySelectorAll(oneLine)) {
+    const oneLineToo = '.vs-name, .vs-num, .tw-val, .tw-who, .paper-row';
+    for (const e of n.querySelectorAll(`${oneLine}, ${oneLineToo}`)) {
       const cs = getComputedStyle(e);
       const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
       if (e.getBoundingClientRect().height > line * 1.5) out.push(`wraps: ${name(e)}`);
     }
-    for (const e of n.querySelectorAll('.li-text, .list-who')) if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${name(e)}`);
+    for (const e of n.querySelectorAll('.li-text, .list-who, .shout, .vs-name, .tw-who, .paper-item'))
+      if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${name(e)}`);
+    // New layouts: decorations must not sit on top of text.
+    const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const text = [...n.querySelectorAll('.title, .vs-num, .vs-body, .vs-name, .tw-val, .kicker, .bubble-body')];
+    for (const d of n.querySelectorAll('.vs-badge, .vs-mascot, .tw-perch, .bubble-mascot')) {
+      const dr = d.getBoundingClientRect();
+      const ink = (t) => {
+        const r = document.createRange();
+        r.selectNodeContents(t);
+        return r.getBoundingClientRect();
+      };
+      for (const t of text) if (!d.contains(t) && !t.contains(d) && hit(dr, ink(t))) out.push(`overlaps: ${d.className} on ${name(t)}`);
+    }
     return [...new Set(out)];
   }, i);
   if (out) await page.screenshot({ path: `${out}/${String(i).padStart(2, '0')}-${ids[i]}.png` });

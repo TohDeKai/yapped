@@ -2,37 +2,16 @@
 // stat on top, mascot in the middle, the roast in a speech bubble, then the
 // footer. The viewer scales it to fit; the exporter snapshots it at full size.
 
-import type { ListRow, Mascot, Slide, SlideList } from '../engine/stats';
+import type { ListRow, Slide, SlideList } from '../engine/stats';
+import { el, mascotEl } from './dom';
+import { layoutOf } from '../engine/layouts';
+import { type Parts, bubble, dots, receipt, towers, versus } from './layouts';
 import { SITE_URL } from '../config';
 
 export const W = 1080;
 export const H = 1920;
 
-type Child = Node | string | null | undefined | false;
-
-export function el(tag: string, cls?: string, ...children: Child[]): HTMLElement {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  for (const c of children) if (c) e.append(c); // strings become text nodes, never HTML
-  return e;
-}
-
-// Mascot SVGs ship with the app (no network). They are our own brand files,
-// so inlining their markup is safe; chat data never goes through innerHTML.
-const MASCOT_SVG = Object.fromEntries(
-  Object.entries(
-    import.meta.glob('../assets/mascots/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>,
-  ).map(([path, svg]) => [
-    path.split('/').pop()!.replace('.svg', ''),
-    svg.replace(/<metadata[\s\S]*?<\/metadata>/g, '').replace(/\s*xmlns:c2pa="[^"]*"/g, ''),
-  ]),
-) as Record<Mascot, string>;
-
-export function mascotEl(name: Mascot, cls = 'mascot'): HTMLElement {
-  const wrap = el('div', cls);
-  wrap.innerHTML = MASCOT_SVG[name] ?? MASCOT_SVG.yappy;
-  return wrap;
-}
+export { el, mascotEl } from './dom';
 
 function bigSize(text: string): number {
   const n = [...text].length;
@@ -181,20 +160,42 @@ function lists(s: Slide): HTMLElement | null {
   );
 }
 
-export function renderSlide(s: Slide, _index: number, year: number): HTMLElement {
-  // A leaderboard of 4+ rows needs the room: it drops the giant number.
-  const many = (s.bars?.length ?? 0) > 3;
+/** The original layout: stat on top, data, mascot, roast. */
+function classic(s: Slide, year: number): Parts {
   // Leaderboards need the room, so their big number shrinks, but it stays: many titles finish its sentence.
+  const many = (s.bars?.length ?? 0) > 3;
   const big = s.big ? el('div', 'big', s.big) : null;
   if (big) big.style.fontSize = `${many ? Math.min(bigSize(s.big!), 120) : bigSize(s.big!)}px`;
   const data = bars(s) ?? chart(s, year) ?? lists(s);
+  return {
+    cls: `${data ? ' has-data' : ''}${many ? ' many-bars' : ''}`,
+    parts: [
+      el('div', 'top', el('div', 'kicker', s.kicker), big, el('h1', 'title', s.title)),
+      data,
+      mascotEl(s.mascot),
+      s.body ? el('div', 'roast', s.body) : null,
+    ],
+  };
+}
+
+export function renderSlide(s: Slide, _index: number, year: number): HTMLElement {
+  const kind = layoutOf(s);
+  const { cls = '', parts } =
+    kind === 'versus'
+      ? versus(s)
+      : kind === 'towers'
+        ? towers(s)
+        : kind === 'dots'
+          ? dots(s, year)
+          : kind === 'bubble'
+            ? bubble(s)
+            : kind === 'receipt'
+              ? receipt(s)
+              : classic(s, year);
   const root = el(
     'div',
-    `slide theme-${s.theme} slide-${s.id}${data ? ' has-data' : ''}${many ? ' many-bars' : ''}`,
-    el('div', 'top', el('div', 'kicker', s.kicker), big, el('h1', 'title', s.title)),
-    data,
-    mascotEl(s.mascot),
-    s.body ? el('div', 'roast', s.body) : null,
+    `slide theme-${s.theme} slide-${s.id} layout-${kind}${cls}`,
+    ...parts,
     el(
       'div',
       'footer',

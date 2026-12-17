@@ -557,7 +557,7 @@ const essayist: Candidate = (ctx) => {
     group: 'style',
     fixed: false,
     score: 0.15 + sat(longest.n, 60) * 0.4 + imbalance(...avg) * 0.6,
-    kicker: 'The essay of the year',
+    kicker: 'Essay of the year',
     big: `${fmt(longest.n)} words`,
     title: `${ctx.name(longest.who)} sent the longest message of the year`,
     body: ctx.roast ? 'In a chat app. Ever heard of a voice note?' : 'Some things deserve more than “ok”.',

@@ -327,7 +327,7 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
     { name: 'The Speedrunners', line: 'Replies so fast it should be illegal.', score: Number.isNaN(reply) ? 0 : sat(90 / reply, 1) },
     { name: 'The Podcast & The Listener', line: 'One talks, one listens. It works.', score: imbalance(...ctx.count) * 2.2 },
     { name: 'The Sticker Gremlins', line: 'Words are optional.', score: stickers * 6 },
-    { name: 'The Logistics Department', line: '"Where are you?" "Reaching." Repeat 300 times.', score: logistics * 6 },
+    { name: 'The Logistics Department', line: '“Where are you?” “Reaching.” Repeat 300 times.', score: logistics * 6 },
   ];
   const best = types.sort((a, b) => b.score - a.score)[0];
   const duo = best.score > 0.3 ? best : { name: 'The Chaotic Neutrals', line: 'Impossible to categorise. Just like your chat.', score: 0 };
@@ -407,7 +407,7 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     },
     {
       name: 'Dry spell',
-      line: 'So many "ok"s. Prescription: use more than two letters.',
+      line: 'So many “ok”s. Prescription: use more than two letters.',
       score: dry * 8 + (Number.isNaN(reply) ? 0 : sat(reply / HOUR, 2) * 0.5),
     },
     {
@@ -419,7 +419,7 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     { name: 'Chronically online', line: `${fmt(perDay)} messages a day. Prescription: log off and touch grass.`, score: sat(perDay, 150) },
     {
       name: 'Glorified calendar',
-      line: 'All "where are you". Prescription: talk about anything else.',
+      line: 'All “where are you”. Prescription: talk about anything else.',
       score: logistics * 5,
     },
   ];
@@ -560,7 +560,7 @@ const essayist: Candidate = (ctx) => {
     kicker: 'The essay of the year',
     big: `${fmt(longest.n)} words`,
     title: `${ctx.name(longest.who)} sent the longest message of the year`,
-    body: ctx.roast ? 'In a chat app. Ever heard of a voice note?' : 'Some things deserve more than "ok".',
+    body: ctx.roast ? 'In a chat app. Ever heard of a voice note?' : 'Some things deserve more than “ok”.',
     bars: duel(ctx, avg, (n) => `${n.toFixed(1)} words/msg`),
   };
 };
@@ -604,7 +604,7 @@ const dryTexter: Candidate = (ctx) => {
     score: 0.2 + sat(rate, 0.08) * 0.5 + imbalance(...c) * 0.4,
     kicker: 'Dry texter award',
     big: fmt(c[top]),
-    title: `times ${ctx.name(top)} just said "ok"`,
+    title: `times ${ctx.name(top)} just said “ok”`,
     body: `That's ${pct(c[top], ctx.count[top])}% of everything ${ctx.name(top)} sent. Riveting stuff.`,
     bars: duel(ctx, c),
   };
@@ -625,8 +625,8 @@ const singlish: Candidate = (ctx) => {
     fixed: false,
     score: 0.25 + sat((c[0] + c[1]) / Math.max(ctx.text.length, 1), 0.1) * 0.6,
     kicker: 'Singlish meter',
-    big: `"${fav}"`,
-    title: `You said "${fav}" ${times(favN)}`,
+    big: `“${fav}”`,
+    title: `You said “${fav}” ${times(favN)}`,
     body: `${ctx.name(top)} out-lah'd ${ctx.name(1 - top)}.`,
     bars: duel(ctx, c),
   };
@@ -649,9 +649,9 @@ const pottymouth: Candidate = (ctx) => {
     fixed: false,
     score: 0.25 + sat(c[0] + c[1], 60) * 0.4 + imbalance(...c) * 0.3,
     kicker: 'Pottymouth',
-    big: `"${censor(word)}"`,
+    big: `“${censor(word)}”`,
     title: `${ctx.name(top)} swore ${times(c[top])}`,
-    body: `"${censor(word)}" alone: ${times(favN)}. ` + (ctx.roast ? 'Your mothers would be proud.' : 'Colourful, lah.'),
+    body: `“${censor(word)}” alone: ${times(favN)}. ` + (ctx.roast ? 'Your mothers would be proud.' : 'Colourful, lah.'),
     bars: duel(ctx, c),
   };
 };
@@ -685,7 +685,7 @@ const counter =
   };
 
 const loveCounter = counter('love', 'affection', LOVE, 4, 'Love counter', (ctx, c, top) => [
-  '"love you"s and "miss you"s',
+  '“love you”s and “miss you”s',
   imbalance(...c) > 0.25 ? `${ctx.name(top)} says it more. ${ctx.name(1 - top)}, your move.` : 'Evenly matched. Gross. Cute. Gross.',
 ]);
 const sorryCounter = counter(
@@ -716,7 +716,7 @@ const goodnight = counter('goodnight', 'affection', GOODNIGHT, 5, 'Goodnights', 
   ];
 });
 const logistics = counter('logistics', 'humour', LOGISTICS, 15, 'Logistics department', (ctx, _c, top) => [
-  '"where are you"s and "otw"s',
+  '“where are you”s and “otw”s',
   ctx.roast ? `${ctx.name(top)} only texts when they need something.` : `${ctx.name(top)} is this friendship's project manager.`,
 ]);
 
@@ -791,7 +791,7 @@ const chaosDay: Candidate = (ctx) => {
     kicker: 'Most chaotic day',
     big: fmtDay(day),
     title: `${fmt(n)} messages in one day`,
-    body: `That's ${(n / avg).toFixed(1)}× your usual. ${clue ? `Clue: you kept saying "${clue}".` : 'What happened?'}`,
+    body: `That's ${(n / avg).toFixed(1)}× your usual. ${clue ? `Clue: you kept saying “${clue}”.` : 'What happened?'}`,
   };
 };
 
@@ -1340,7 +1340,7 @@ const reaching: Candidate = (ctx) => {
     score: 0.35 + sat(med[slow] / 60, 30) * 0.5,
     kicker: 'Reaching',
     big: fmtDuration(med[slow]),
-    title: `is how long "reaching" takes ${ctx.name(slow)}`,
+    title: `is how long “reaching” takes ${ctx.name(slow)}`,
     body: ctx.roast ? "Singapore's favourite lie." : 'Worth the wait, probably.',
     ...(known.length === 2 ? { bars: duel(ctx, med as [number, number], fmtDuration) } : {}),
   };
@@ -1434,7 +1434,7 @@ const meMeMe: Candidate = (ctx) => {
     score: 0.25 + sat(ratio[top] - 1, 3) * 0.6,
     kicker: 'Me, me, me',
     big: `${ratio[top].toFixed(1)}×`,
-    title: `${ctx.name(top)} says "I" way more than "you"`,
+    title: `${ctx.name(top)} says “I” way more than “you”`,
     body: 'Main character energy.',
     bars: duel(ctx, ratio, (x) => `${x.toFixed(1)}×`),
   };

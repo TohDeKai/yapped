@@ -508,8 +508,8 @@ const singlish: GCandidate = (ctx) => {
     fixed: false,
     score: 0.25 + sat(sum(c) / Math.max(ctx.text.length, 1), 0.1) * 0.5,
     kicker: 'Singlish meter',
-    big: `"${word}"`,
-    title: `The group said "${word}" ${times(n)}`,
+    big: `“${word}”`,
+    title: `The group said “${word}” ${times(n)}`,
     body: `${ctx.name(t)} is the most Singlish of the lot.`,
     bars: board(ctx, c),
   };
@@ -532,9 +532,9 @@ const pottymouth: GCandidate = (ctx) => {
     fixed: false,
     score: 0.25 + sat(sum(c), 80) * 0.4 + lead(c) * 0.3,
     kicker: 'Pottymouth of the group',
-    big: `"${censor(word)}"`,
+    big: `“${censor(word)}”`,
     title: `${ctx.name(t)} swore ${times(c[t])}`,
-    body: `The group said "${censor(word)}" ${times(n)}. ` + (ctx.roast ? 'Swear jar, anyone?' : 'Very expressive bunch.'),
+    body: `The group said “${censor(word)}” ${times(n)}. ` + (ctx.roast ? 'Swear jar, anyone?' : 'Very expressive bunch.'),
     bars: board(ctx, c),
   };
 };
@@ -549,7 +549,7 @@ const planning: GCandidate = (ctx) => {
     score: 0.2 + sat(n / Math.max(ctx.text.length, 1), 0.2) * 0.6,
     kicker: 'Planning committee',
     big: fmt(n),
-    title: '"when are we meeting"s',
+    title: '“when are we meeting”s',
     body: 'Results: unclear.',
   };
 };
@@ -815,7 +815,7 @@ const late: GCandidate = (ctx) => {
     kicker: 'Always late',
     big: fmtDuration(med[t]),
     title: `${ctx.name(t)} is always late`,
-    body: ctx.roast ? '"Reaching" means "still at home".' : 'Worth the wait, probably.',
+    body: ctx.roast ? '“Reaching” means “still at home”.' : 'Worth the wait, probably.',
     bars: board(ctx, med, fmtDuration),
   };
 };

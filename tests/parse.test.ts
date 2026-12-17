@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExportError, parseExport } from '../src/engine/parse';
+import { ExportError, MAX_EXPORT_MB, checkExportSize, parseExport } from '../src/engine/parse';
 import { ME, THEM, call, exportOf, msg } from './fixtures';
 
 const two = (year = 2026) => [msg({ from: ME, at: `${year}-03-01T10:00:00` }), msg({ from: THEM, at: `${year}-03-01T10:05:00` })];
@@ -96,8 +96,7 @@ describe('parseExport', () => {
 });
 
 describe('checkExportSize', () => {
-  it('accepts a normal export and turns away one too big to read in a tab', async () => {
-    const { checkExportSize, MAX_EXPORT_MB } = await import('../src/engine/parse');
+  it('accepts a normal export and turns away one too big to read in a tab', () => {
     expect(() => checkExportSize(40 * 1024 * 1024)).not.toThrow();
     expect(() => checkExportSize((MAX_EXPORT_MB + 1) * 1024 * 1024)).toThrow(ExportError);
     expect(() => checkExportSize((MAX_EXPORT_MB + 1) * 1024 * 1024)).toThrow(/1 Jan 2025/);

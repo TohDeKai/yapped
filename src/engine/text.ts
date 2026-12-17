@@ -92,6 +92,17 @@ export function swearsIn(text: string): string[] {
   return out;
 }
 
+export const isSwear = (word: string) => SWEARS.some(([re]) => re.test(word));
+
+/** Top-words rows: words used at least 3 times, swears censored, else a "still warming up" row. */
+export const MIN_WORD_USES = 3;
+export function wordRows(top: [string, number][], fmt: (n: number) => string) {
+  const items = top
+    .filter(([, n]) => n >= MIN_WORD_USES)
+    .map(([text, n]) => ({ text: isSwear(text) ? censor(text) : text, count: `${fmt(n)}×` }));
+  return items.length ? { items } : { items: [{ text: 'still warming up' }], ranked: false };
+}
+
 /** "fuck" -> "f***", so the slide can show the word without spelling it out. */
 export function censor(word: string): string {
   const chars = [...word];

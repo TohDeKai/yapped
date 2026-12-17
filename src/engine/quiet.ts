@@ -36,10 +36,3 @@ export function starterPack(year: number, roast: boolean): { title: string; body
     ? { title: 'Diagnosis: Starter Pack', body: `Barely a pulse. Prescription: yap more in ${year + 1}.` }
     : { title: 'The Starter Pack', body: `Cute start. More yap needed in ${year + 1}.` };
 }
-
-/** Top-words rows: only words used at least 3 times, else a "still warming up" row. */
-export const MIN_WORD_USES = 3;
-export function wordRows(top: [string, number][], fmt: (n: number) => string) {
-  const items = top.filter(([, n]) => n >= MIN_WORD_USES).map(([text, n]) => ({ text, count: `${fmt(n)}×` }));
-  return items.length ? { items } : { items: [{ text: 'still warming up' }], ranked: false };
-}

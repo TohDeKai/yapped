@@ -42,8 +42,8 @@ import {
   type Wrapped,
 } from './stats';
 import { dayDots, spreadLayouts } from './layouts';
-import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words } from './text';
-import { isQuiet, starterPack, warmUp, wordRows } from './quiet';
+import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words, wordRows } from './text';
+import { isQuiet, starterPack, warmUp } from './quiet';
 
 /** Groups up to this size show everyone on a leaderboard; bigger ones show the top 3. */
 export const SMALL_GROUP = 5;

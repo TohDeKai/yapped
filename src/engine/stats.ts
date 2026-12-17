@@ -4,12 +4,12 @@
 // the chosen mode: nice (Sayang), roast, or a mix of both.
 
 import type { Chat, Msg } from './parse';
-import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words } from './text';
+import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words, wordRows } from './text';
 
 import { type DayDots, dayDots, spreadLayouts } from './layouts';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot, type Theme } from './mascots';
 import { type Closeness, MIN_PREV, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
-import { QUIET_MIN_SCORE, isQuiet, starterPack, warmUp, wordRows } from './quiet';
+import { QUIET_MIN_SCORE, isQuiet, starterPack, warmUp } from './quiet';
 
 export type { Mascot, Theme };
 

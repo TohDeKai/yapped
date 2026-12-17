@@ -94,3 +94,12 @@ describe('parseExport', () => {
     expect(chat.msgs[0].reactions).toEqual([{ emoji: '❤', by: 1 }]);
   });
 });
+
+describe('checkExportSize', () => {
+  it('accepts a normal export and turns away one too big to read in a tab', async () => {
+    const { checkExportSize, MAX_EXPORT_MB } = await import('../src/engine/parse');
+    expect(() => checkExportSize(40 * 1024 * 1024)).not.toThrow();
+    expect(() => checkExportSize((MAX_EXPORT_MB + 1) * 1024 * 1024)).toThrow(ExportError);
+    expect(() => checkExportSize((MAX_EXPORT_MB + 1) * 1024 * 1024)).toThrow(/1 Jan 2025/);
+  });
+});

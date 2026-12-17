@@ -3,7 +3,7 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
 import './style.css';
-import { ExportError, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
+import { ExportError, checkExportSize, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
 import { pickGroupSlides } from './engine/group';
 import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
 import { SITE_URL, WRAP_YEAR } from './config';
@@ -65,6 +65,7 @@ function drawLanding(error?: string): undefined {
 async function load(file: File) {
   document.body.classList.add('busy');
   try {
+    checkExportSize(file.size);
     const chat = parseAnyExport(JSON.parse(await file.text()), WRAP_YEAR);
     if (isGroup(chat)) {
       nav.push(() => {

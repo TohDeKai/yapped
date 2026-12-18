@@ -6,7 +6,8 @@ import './style.css';
 import { ExportError, checkExportSize, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
 import { pickGroupSlides } from './engine/group';
 import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
-import { SITE_URL, WRAP_YEAR } from './config';
+import { CF_ANALYTICS_TOKEN, WRAP_YEAR } from './config';
+import { beaconScript } from './analytics';
 import { decodeStory, qrStoryUrl, storyUrl, type SharedStory } from './share-link';
 import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
@@ -18,7 +19,8 @@ import { createNav } from './nav';
 const app = document.getElementById('app')!;
 // Each step gets a history entry, so Back goes to the step before instead of off the site.
 const nav = createNav(history);
-const siteUrl = () => SITE_URL || location.origin + location.pathname;
+// Links point wherever this copy runs (live site, preview or localhost), so they always open.
+const siteUrl = () => location.origin + location.pathname;
 
 function errorText(e: unknown): string {
   if (e instanceof ExportError) return e.message;
@@ -219,6 +221,9 @@ async function route() {
   }
   landing();
 }
+
+const beacon = beaconScript(CF_ANALYTICS_TOKEN, location.hash);
+if (beacon) document.head.append(beacon);
 
 // Fires for Back/Forward and for #about-style links.
 window.addEventListener('popstate', (e) => {

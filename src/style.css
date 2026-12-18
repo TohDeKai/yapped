@@ -741,6 +741,130 @@ body.busy .drop {
   }
 }
 
+/* Telegram for macOS: its dark Export Chat window */
+.export-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tabs.app-tabs {
+  margin: -4px 0 0;
+  flex-wrap: wrap;
+}
+
+.mac-dialog {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  width: 46%;
+  background: #12151c;
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 8px 24px #0008;
+}
+
+.mac-title {
+  text-align: center;
+  font-weight: 700;
+  padding: 2px 0 3px;
+}
+
+.mac-group {
+  display: flex;
+  flex-direction: column;
+  background: #1f232c;
+  border-radius: 8px;
+}
+
+.mac-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #1f232c;
+}
+
+.mac-group .mac-row + .mac-row {
+  border-top: 1px solid #ffffff12;
+  border-radius: 0;
+}
+
+.mac-row.hi {
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+
+.mac-row b {
+  color: var(--mint);
+}
+
+.mac-val {
+  color: #8a8a99;
+}
+
+.mac-switch {
+  width: 24px;
+  height: 13px;
+  border-radius: 999px;
+  background: #3a3f4b;
+  position: relative;
+}
+
+.mac-switch::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.mac-export {
+  margin-top: 3px;
+  text-align: center;
+  padding: 5px;
+  border-radius: 999px;
+  background: #2ea6ff;
+  color: #fff;
+  font-weight: 700;
+}
+
+.fake-sub {
+  padding-left: 14px;
+  opacity: 0.6;
+}
+
+.c3m {
+  animation: c3m 3s infinite 6s;
+}
+
+@keyframes c3m {
+  0% {
+    left: 40%;
+    top: 22%;
+  }
+  35% {
+    left: 70%;
+    top: 22%;
+  }
+  60% {
+    left: 70%;
+    top: 52%;
+  }
+  85%,
+  100% {
+    left: 52%;
+    top: 66%;
+  }
+}
+
 .anim-cap {
   position: absolute;
   left: 12px;

@@ -56,7 +56,12 @@ function privacyLine(text: string): HTMLElement {
 
 // ---------- export how-to animation (12 s loop, CSS only) ----------
 
-function chatWindow(): HTMLElement {
+/** Which Telegram app the export guide is for. */
+export type ExportApp = 'desktop' | 'mac';
+
+const APP_KEY = 'yapped-export-app';
+
+function chatWindow(dots = '⋮'): HTMLElement {
   const chats = ['Mum', 'Mei', 'Work group', 'Saved Messages'].map((n) =>
     el('div', `fake-chat${n === 'Mei' ? ' on' : ''}`, el('span', 'fake-avatar'), n),
   );
@@ -67,7 +72,7 @@ function chatWindow(): HTMLElement {
     el(
       'div',
       'fake-main',
-      el('div', 'fake-top', el('span', '', 'Mei'), el('span', 'fake-dots', '⋮')),
+      el('div', 'fake-top', el('span', '', 'Mei'), el('span', 'fake-dots', dots)),
       el('div', 'fake-msgs', el('div', 'fake-in', 'HAHAHAHA no way'), el('div', 'fake-out', 'ok see u at 7 leh')),
     ),
   );
@@ -77,7 +82,14 @@ function caption(n: number, before: string, hi: string, after = ''): HTMLElement
   return el('div', 'anim-cap', el('span', 'anim-num', String(n)), el('span', '', before, el('span', 'hi', hi), after));
 }
 
-function exportAnimation(): HTMLElement {
+function animStage(label: string, ...scenes: HTMLElement[]): HTMLElement {
+  const stage = el('div', 'anim-stage', ...scenes);
+  stage.setAttribute('role', 'img');
+  stage.setAttribute('aria-label', label);
+  return el('div', 'export-anim', stage);
+}
+
+function desktopAnimation(): HTMLElement {
   const s1 = el('div', 'sc s1', chatWindow(), icon(CURSOR, 'cur c1'), caption(1, 'Open your chat in ', 'Telegram Desktop'));
   const s2 = el(
     'div',
@@ -127,13 +139,82 @@ function exportAnimation(): HTMLElement {
     el('div', 'drag', 'result.json', icon(CURSOR)),
     caption(4, 'Drag ', 'result.json', ' into Yapped'),
   );
-  const stage = el('div', 'anim-stage', s1, s2, s3, s4);
-  stage.setAttribute('role', 'img');
-  stage.setAttribute(
-    'aria-label',
+  return animStage(
     'Animation: open your chat in Telegram Desktop, choose Export chat history from the three-dot menu, untick media, pick Machine-readable JSON and set the date range to start from 1 January 2025, then drag result.json into Yapped',
+    s1,
+    s2,
+    s3,
+    s4,
   );
-  return el('div', 'export-anim', stage);
+}
+
+/** One row of the Mac app's Export Chat window, with an optional switch that is off. */
+function macRow(label: string, value: HTMLElement | string, cls = ''): HTMLElement {
+  return el(
+    'div',
+    `mac-row${cls ? ` ${cls}` : ''}`,
+    el('span', '', label),
+    typeof value === 'string' ? el('span', 'mac-val', value) : value,
+  );
+}
+
+function macAnimation(): HTMLElement {
+  const off = () => el('span', 'mac-switch');
+  const s1 = el('div', 'sc s1', chatWindow('⋯'), icon(CURSOR, 'cur c1'), caption(1, 'Open your chat in ', 'Telegram for macOS'));
+  const s2 = el(
+    'div',
+    'sc s2',
+    chatWindow('⋯'),
+    el('div', 'fake-menu', el('div', '', 'Mute'), el('div', '', 'Search'), el('div', 'on', 'Export Chat')),
+    icon(CURSOR, 'cur c2'),
+    caption(2, 'Click ⋯, then ', 'Export Chat'),
+  );
+  const s3 = el(
+    'div',
+    'sc s3',
+    chatWindow('⋯'),
+    el('div', 'fake-dim'),
+    el(
+      'div',
+      'mac-dialog',
+      el('div', 'mac-title', 'Export Chat'),
+      macRow('Media', off(), 'hi'),
+      el('div', 'mac-group', macRow('From', el('b', '', '1 Jan 2025'), 'hi'), macRow('To', 'Present')),
+      macRow('Encrypt Export', off(), 'hi'),
+      el('div', 'mac-export', 'Export'),
+    ),
+    icon(CURSOR, 'cur c3m'),
+    caption(3, 'Turn off Media and Encrypt Export, start from ', '1 Jan 2025'),
+  );
+  const s4 = el(
+    'div',
+    'sc s4',
+    el(
+      'div',
+      'fake-folder',
+      el('div', 'fake-path', 'Downloads'),
+      el('div', 'ghost-file', '📁 ChatExport_2026-12-18'),
+      el('div', 'fake-sub', 'css'),
+      el('div', 'fake-sub', 'js'),
+      el('div', 'fake-sub', 'messages.html'),
+    ),
+    el(
+      'div',
+      'fake-drop',
+      mascotEl('yappy', 'fake-drop-mascot'),
+      el('div', 'brand-mark small', 'yapped', el('span', 'dot', '.')),
+      el('div', '', 'Drop the folder here'),
+    ),
+    el('div', 'drag', '📁 ChatExport', icon(CURSOR)),
+    caption(4, 'Drag the whole ', 'export folder', ' into Yapped'),
+  );
+  return animStage(
+    'Animation: open your chat in Telegram for macOS, choose Export Chat from the ⋯ menu, turn off Media and Encrypt Export and set From to 1 January 2025, then drag the whole export folder into Yapped',
+    s1,
+    s2,
+    s3,
+    s4,
+  );
 }
 
 // ---------- landing ----------
@@ -180,13 +261,72 @@ function dropZone(onFiles: (f: File[]) => void): HTMLElement {
   return zone;
 }
 
-const STEPS: [string, string, string][] = [
-  ['Open your chat in ', 'Telegram Desktop', '.'],
-  ['Click ⋮ at the top right, then ', 'Export chat history', '.'],
-  ['Untick photos and videos. Pick ', 'Machine-readable JSON', ' if you can (HTML works too).'],
-  ['Start the date range at ', '1 Jan 2025', ' to compare with last year.'],
-  ['Drag the ', 'export folder', ' in below.'],
-];
+const STEPS: Record<ExportApp, [string, string, string][]> = {
+  desktop: [
+    ['Open your chat in ', 'Telegram Desktop', '.'],
+    ['Click ⋮ at the top right, then ', 'Export chat history', '.'],
+    ['Untick photos and videos. Pick ', 'Machine-readable JSON', ' if you can (HTML works too).'],
+    ['Start the date range at ', '1 Jan 2025', ' to compare with last year.'],
+    ['Drag the ', 'export folder', ' in below.'],
+  ],
+  mac: [
+    ['Open your chat in ', 'Telegram for macOS', '.'],
+    ['Click ⋯ at the top right, then ', 'Export Chat', '.'],
+    ['Turn off ', 'Media and Encrypt Export', '.'],
+    ['Set From to ', '1 Jan 2025', ' to compare with last year.'],
+    ['Drag the whole ', 'export folder', ' in below. Delete it once your story is made.'],
+  ],
+};
+
+const APP_NAME: Record<ExportApp, string> = { desktop: 'Telegram Desktop', mac: 'Telegram for macOS' };
+
+function savedApp(): ExportApp {
+  try {
+    return sessionStorage.getItem(APP_KEY) === 'mac' ? 'mac' : 'desktop';
+  } catch {
+    return 'desktop';
+  }
+}
+
+/** The app switch, the animation and the numbered steps, for whichever app is picked. */
+function exportGuide(): { tabs: HTMLElement; guide: HTMLElement } {
+  const guide = el('div', 'export-guide');
+  const apps: ExportApp[] = ['desktop', 'mac'];
+  const buttons = apps.map((app) => {
+    const b = button(APP_NAME[app], 'tab', () => show(app, true));
+    b.setAttribute('role', 'tab');
+    b.dataset.app = app;
+    return b;
+  });
+  function show(app: ExportApp, save = false) {
+    if (save) {
+      try {
+        sessionStorage.setItem(APP_KEY, app);
+      } catch {
+        /* private mode: just don't remember */
+      }
+    }
+    buttons.forEach((b) => {
+      const on = b.dataset.app === app;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    guide.dataset.app = app;
+    guide.replaceChildren(
+      app === 'mac' ? macAnimation() : desktopAnimation(),
+      el(
+        'ol',
+        'steps',
+        ...STEPS[app].map(([a, b, c], i) => el('li', '', el('span', 'step-num', String(i + 1)), el('span', '', a, el('b', '', b), c))),
+      ),
+    );
+  }
+  show(savedApp());
+  const tabs = el('div', 'tabs app-tabs', ...buttons);
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Which Telegram app are you using?');
+  return { tabs, guide };
+}
 
 export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElement {
   const error = el('p', 'error', state.error ?? '', state.error ? link(' See the fixes →', '#help', 'error-help') : null);
@@ -233,16 +373,13 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
       error,
     );
   } else {
+    const g = exportGuide();
     panel = el(
       'section',
       'panel',
-      el('div', 'panel-head', el('h2', 'panel-title', 'Make yours in 2 minutes'), el('span', 'muted', 'Telegram Desktop')),
-      exportAnimation(),
-      el(
-        'ol',
-        'steps',
-        ...STEPS.map(([a, b, c], i) => el('li', '', el('span', 'step-num', String(i + 1)), el('span', '', a, el('b', '', b), c))),
-      ),
+      el('div', 'panel-head', el('h2', 'panel-title', 'Make yours in 2 minutes')),
+      g.tabs,
+      g.guide,
       link('Stuck exporting? See the fixes →', '#help', 'about-link help-link'),
       drop,
       error,

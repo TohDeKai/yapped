@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from '../src/ui/screens';
 
 describe('handoff screen (laptop → phone)', () => {
@@ -63,6 +63,43 @@ describe('landing', () => {
     const el = renderLanding({ phone: false }, handlers());
     expect(el.querySelector('.steps')!.textContent).toMatch(/1 Jan 2025/);
     expect(el.querySelector('.fake-dialog')!.textContent).toMatch(/1 Jan 2025/);
+  });
+
+  describe('app switch', () => {
+    beforeEach(() => sessionStorage.clear());
+    const tab = (root: HTMLElement, name: RegExp) =>
+      [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((b) => name.test(b.textContent ?? ''))!;
+
+    it('starts on Telegram Desktop, with a Telegram for macOS option', () => {
+      const el = renderLanding({ phone: false }, handlers());
+      expect(tab(el, /Telegram Desktop/).getAttribute('aria-selected')).toBe('true');
+      expect(tab(el, /macOS/).getAttribute('aria-selected')).toBe('false');
+      expect(el.querySelector('.fake-dialog')).not.toBeNull();
+    });
+
+    it('swaps in the Mac animation and steps: Media and Encrypt Export off, from 1 Jan 2025, drag the folder', () => {
+      const el = renderLanding({ phone: false }, handlers());
+      tab(el, /macOS/).click();
+      expect(tab(el, /macOS/).getAttribute('aria-selected')).toBe('true');
+      expect(el.querySelector('.fake-dialog')).toBeNull();
+      const dialog = el.querySelector('.mac-dialog')!.textContent!;
+      expect(dialog).toMatch(/Media/);
+      expect(dialog).toMatch(/Encrypt Export/);
+      expect(dialog).toMatch(/1 Jan 2025/);
+      const steps = el.querySelector('.steps')!.textContent!;
+      expect(steps).toMatch(/Export Chat/);
+      expect(steps).toMatch(/Encrypt Export/);
+      expect(steps).toMatch(/1 Jan 2025/);
+      expect(steps).toMatch(/export folder/);
+      expect(steps).not.toMatch(/JSON/);
+    });
+
+    it('remembers the pick when the landing page is drawn again', () => {
+      tab(renderLanding({ phone: false }, handlers()), /macOS/).click();
+      const again = renderLanding({ phone: false }, handlers());
+      expect(tab(again, /macOS/).getAttribute('aria-selected')).toBe('true');
+      expect(again.querySelector('.mac-dialog')).not.toBeNull();
+    });
   });
 
   it('on a phone: explains that exporting needs a laptop and offers to send the link', () => {

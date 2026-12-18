@@ -4,6 +4,7 @@
 import type { Mascot } from '../engine/mascots';
 import { DEFAULT_STORIES, MAX_STORIES, MIN_STORIES, type Mode } from '../engine/stats';
 import { el, mascotEl } from './slide';
+import { filesFromDrop } from './files';
 
 const LOCK_ICON =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7CFFB2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
@@ -143,25 +144,27 @@ export interface LandingState {
 }
 
 export interface LandingHandlers {
-  onFile: (file: File) => void;
+  /** One file, several, or the files from a dropped folder. */
+  onFiles: (files: File[]) => void;
   onSendLink: () => void;
   onCopyLink: () => void;
 }
 
-function dropZone(onFile: (f: File) => void): HTMLElement {
+function dropZone(onFiles: (f: File[]) => void): HTMLElement {
   const input = el('input') as HTMLInputElement;
   input.type = 'file';
-  input.accept = '.json,application/json';
+  input.multiple = true;
+  input.accept = '.json,.html,.htm,application/json,text/html';
   input.className = 'visually-hidden';
   const zone = el(
     'label',
     'drop',
     input,
     icon(UPLOAD_ICON),
-    el('strong', '', 'Drag result.json here'),
-    el('span', 'muted', 'or ', el('span', 'link', 'choose the file')),
+    el('strong', '', 'Drag the export folder here'),
+    el('span', 'muted', 'or ', el('span', 'link', 'choose result.json or the messages files')),
   );
-  input.addEventListener('change', () => input.files?.[0] && onFile(input.files[0]));
+  input.addEventListener('change', () => input.files?.length && onFiles([...input.files]));
   zone.addEventListener('dragover', (e) => {
     e.preventDefault();
     zone.classList.add('over');
@@ -170,8 +173,9 @@ function dropZone(onFile: (f: File) => void): HTMLElement {
   zone.addEventListener('drop', (e) => {
     e.preventDefault();
     zone.classList.remove('over');
-    const f = e.dataTransfer?.files?.[0];
-    if (f) onFile(f);
+    filesFromDrop(e.dataTransfer).then((f) => {
+      if (f.length) onFiles(f);
+    });
   });
   return zone;
 }
@@ -179,15 +183,15 @@ function dropZone(onFile: (f: File) => void): HTMLElement {
 const STEPS: [string, string, string][] = [
   ['Open your chat in ', 'Telegram Desktop', '.'],
   ['Click ⋮ at the top right, then ', 'Export chat history', '.'],
-  ['Untick photos and videos. Set format to ', 'Machine-readable JSON', '.'],
+  ['Untick photos and videos. Pick ', 'Machine-readable JSON', ' if you can (HTML works too).'],
   ['Start the date range at ', '1 Jan 2025', ' to compare with last year.'],
-  ['Open the export folder and drag ', 'result.json', ' in below.'],
+  ['Drag the ', 'export folder', ' in below.'],
 ];
 
 export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElement {
   const error = el('p', 'error', state.error ?? '', state.error ? link(' See the fixes →', '#help', 'error-help') : null);
   error.setAttribute('role', 'alert');
-  const drop = dropZone(h.onFile);
+  const drop = dropZone(h.onFiles);
 
   const hero = el(
     'section',

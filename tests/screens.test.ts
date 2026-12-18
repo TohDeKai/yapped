@@ -36,13 +36,27 @@ describe('handoff screen (laptop → phone)', () => {
 });
 
 describe('landing', () => {
-  const handlers = () => ({ onFile: vi.fn(), onSendLink: vi.fn(), onCopyLink: vi.fn() });
+  const handlers = () => ({ onFiles: vi.fn(), onSendLink: vi.fn(), onCopyLink: vi.fn() });
 
   it('on a laptop: shows the export steps, the animation and a drop zone', () => {
     const el = renderLanding({ phone: false }, handlers());
     expect(el.querySelector('.export-anim')).not.toBeNull();
     expect(el.querySelector('input[type=file]')).not.toBeNull();
     expect(el.textContent).toMatch(/Machine-readable JSON/);
+  });
+
+  it('takes result.json or the HTML pages, several at once', () => {
+    const h = handlers();
+    const el = renderLanding({ phone: false }, h);
+    const input = el.querySelector('input[type=file]') as HTMLInputElement;
+    expect(input.multiple).toBe(true);
+    expect(input.accept).toMatch(/\.json/);
+    expect(input.accept).toMatch(/\.html/);
+    expect(el.querySelector('.drop')!.textContent).toMatch(/export folder/);
+    const files = [new File(['a'], 'messages.html'), new File(['b'], 'messages2.html')];
+    Object.defineProperty(input, 'files', { value: files });
+    input.dispatchEvent(new Event('change'));
+    expect(h.onFiles).toHaveBeenCalledWith(files);
   });
 
   it('asks for two years of chat, from 1 Jan 2025, in the steps and the animation', () => {

@@ -1975,6 +1975,13 @@ a.btn {
   white-space: nowrap;
 }
 
+.gallery-how {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.7;
+}
+
 .gallery-tag {
   flex: none;
   border-radius: 999px;
@@ -2415,6 +2422,10 @@ a.btn {
 .paper-count {
   font-weight: 700;
   white-space: nowrap;
+  /* Names land here too: long ones get cut, not the label. */
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 .paper-total {

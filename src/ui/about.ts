@@ -3,6 +3,7 @@
 
 import { REDDIT_URL, REPO_URL } from '../config';
 import { GALLERY_YEAR, gallery, type GalleryCard, type GalleryKind } from '../about/gallery';
+import { HOW } from '../about/how';
 import { el, mascotEl, renderSlide } from './slide';
 import { header } from './screens';
 
@@ -27,6 +28,7 @@ function card({ slide, label }: GalleryCard): HTMLElement {
     'gallery-card',
     frame,
     el('figcaption', '', el('span', 'gallery-name', slide.kicker), el('span', `gallery-tag tag-${tone}`, label)),
+    HOW[slide.id] ? el('p', 'gallery-how', HOW[slide.id]) : null,
   );
 }
 

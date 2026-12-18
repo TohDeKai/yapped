@@ -88,8 +88,9 @@ describe('group decks', () => {
 
 describe('group stories', () => {
   it('finds the lurker', () => {
-    expect(pool(busy(), 'roast').get('g-lurker')!.title).toBe('Zed, are you even in this group?');
-    expect(pool(busy(), 'nice').get('g-lurker')!.title).toBe('Zed is the quiet one');
+    expect(pool(busy(), 'roast').get('g-lurker')!.title).toBe('messages from Zed all year');
+    expect(pool(busy(), 'roast').get('g-lurker')!.body).toContain('Are you even here?');
+    expect(pool(busy(), 'nice').get('g-lurker')!.body).toContain('The quiet one.');
   });
 
   it('marks you on leaderboards and says where you rank when you pick yourself', () => {

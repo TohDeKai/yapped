@@ -272,7 +272,7 @@ function finale(ctx: GroupCtx, picked: Slide[]): GDraft {
           ...picked
             .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
             .slice(0, RECEIPT_PICKS)
-            .map((s) => ({ text: s.kicker, count: s.big! })),
+            .map((s) => ({ text: s.kicker, count: s.who ?? s.big! })),
         ],
       },
     ],
@@ -287,13 +287,16 @@ const lurker: GCandidate = (ctx) => {
   const share = ctx.count[low] / ctx.msgs.length;
   return {
     id: 'g-lurker',
+    who: ctx.name(low),
     group: 'people',
     fixed: false,
     score: 0.3 + sat(1 - share * ctx.n, 1) * 0.5,
     kicker: 'The lurker',
     big: fmt(ctx.count[low]),
-    title: ctx.roast ? `${ctx.name(low)}, are you even in this group?` : `${ctx.name(low)} is the quiet one`,
-    body: `Just ${(share * 100).toFixed(1)}% of the chat, all year.`,
+    title: `messages from ${ctx.name(low)} all year`,
+    body: ctx.roast
+      ? `Just ${(share * 100).toFixed(1)}% of the chat. Are you even here?`
+      : `Just ${(share * 100).toFixed(1)}% of the chat. The quiet one.`,
   };
 };
 
@@ -302,6 +305,7 @@ const reviver: GCandidate = (ctx) => {
   const t = top(ctx.starts);
   return {
     id: 'g-reviver',
+    who: ctx.name(t),
     group: 'effort',
     fixed: false,
     score: 0.25 + lead(ctx.starts) * 0.6,
@@ -318,6 +322,7 @@ const killer: GCandidate = (ctx) => {
   const t = top(ctx.enders);
   return {
     id: 'g-killer',
+    who: ctx.name(t),
     group: 'effort',
     fixed: false,
     score: 0.25 + lead(ctx.enders) * 0.6,
@@ -341,6 +346,7 @@ const mainCharacter: GCandidate = (ctx) => {
   const t = top(c);
   return {
     id: 'g-main-character',
+    who: ctx.name(t),
     group: 'people',
     fixed: false,
     score: 0.25 + lead(c) * 0.6,
@@ -366,6 +372,7 @@ const ignored: GCandidate = (ctx) => {
   const t = top(rate);
   return {
     id: 'g-ignored',
+    who: ctx.name(t),
     group: 'people',
     fixed: false,
     score: 0.2 + sat(rate[t], 30) * 0.6,
@@ -395,6 +402,7 @@ const duo: GCandidate = (ctx) => {
   const share = best[1] / Math.max(sum([...pairs.values()]), 1);
   return {
     id: 'g-duo',
+    who: `${ctx.name(a)} & ${ctx.name(b)}`,
     group: 'people',
     fixed: false,
     score: 0.25 + sat(share * (ctx.n - 1), 2) * 0.6,
@@ -412,6 +420,7 @@ const hype: GCandidate = (ctx) => {
   const t = top(c);
   return {
     id: 'g-hype',
+    who: ctx.name(t),
     group: 'affection',
     fixed: false,
     score: 0.2 + sat(sum(c), 60) * 0.3 + lead(c) * 0.4,
@@ -430,6 +439,7 @@ const laughs: GCandidate = (ctx) => {
   const t = top(c);
   return {
     id: 'g-laughs',
+    who: ctx.name(t),
     group: 'humour',
     fixed: false,
     score: 0.2 + sat(sum(c) / Math.max(ctx.text.length, 1), 0.15) * 0.4 + lead(c) * 0.3,
@@ -471,6 +481,7 @@ const media =
       score: 0.2 + sat(sum(c) / ctx.msgs.length, 0.06) * 0.4 + lead(c) * 0.3,
       kicker,
       big: fmt(c[t]),
+      who: ctx.name(t),
       title: line(ctx.name(t)),
       bars: board(ctx, c),
     };
@@ -528,6 +539,7 @@ const pottymouth: GCandidate = (ctx) => {
   const t = top(c);
   return {
     id: 'g-pottymouth',
+    who: ctx.name(t),
     group: 'humour',
     fixed: false,
     score: 0.25 + sat(sum(c), 80) * 0.4 + lead(c) * 0.3,
@@ -771,6 +783,7 @@ const mia: GCandidate = (ctx) => {
   if (drop[w] < 8) return null;
   return {
     id: 'g-mia',
+    who: ctx.name(w),
     group: 'yoy',
     fixed: false,
     score: 0.3 + sat(drop[w], 20) * 0.6,
@@ -791,6 +804,7 @@ const rising: GCandidate = (ctx) => {
   if (gain[w] < 8) return null;
   return {
     id: 'g-rising',
+    who: ctx.name(w),
     group: 'yoy',
     fixed: false,
     score: 0.3 + sat(gain[w], 20) * 0.6,
@@ -809,6 +823,7 @@ const late: GCandidate = (ctx) => {
   const t = top(med);
   return {
     id: 'g-late',
+    who: ctx.name(t),
     group: 'people',
     fixed: false,
     score: 0.35 + sat(med[t] / 60, 30) * 0.5,
@@ -827,6 +842,7 @@ const tagged: GCandidate = (ctx) => {
   const t = top(c);
   return {
     id: 'g-tagged',
+    who: ctx.name(t),
     group: 'people',
     fixed: false,
     score: 0.25 + sat(c[t], 30) * 0.4 + lead(c) * 0.3,
@@ -845,6 +861,7 @@ const fame: GCandidate = (ctx) => {
   if (!best || best.reactions.length < 5) return null;
   return {
     id: 'g-fame',
+    who: ctx.name(best.who),
     group: 'affection',
     fixed: false,
     score: 0.3 + sat(best.reactions.length / ctx.n, 0.6) * 0.5,
@@ -861,6 +878,7 @@ const necromancer: GCandidate = (ctx) => {
   const t = top(c);
   return {
     id: 'g-necromancer',
+    who: ctx.name(t),
     group: 'time',
     fixed: false,
     score: 0.25 + sat(c[t], 10) * 0.4 + lead(c) * 0.2,

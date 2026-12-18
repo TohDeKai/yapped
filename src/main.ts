@@ -6,8 +6,8 @@ import './style.css';
 import { ExportError, checkExportSize, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
 import { pickGroupSlides } from './engine/group';
 import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
-import { CF_ANALYTICS_TOKEN, WRAP_YEAR } from './config';
-import { beaconScript } from './analytics';
+import { WRAP_YEAR } from './config';
+import { startAnalytics } from './analytics';
 import { decodeStory, qrStoryUrl, storyUrl, type SharedStory } from './share-link';
 import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
@@ -222,8 +222,7 @@ async function route() {
   landing();
 }
 
-const beacon = beaconScript(CF_ANALYTICS_TOKEN, location.hash);
-if (beacon) document.head.append(beacon);
+startAnalytics(location.hash);
 
 // Fires for Back/Forward and for #about-style links.
 window.addEventListener('popstate', (e) => {

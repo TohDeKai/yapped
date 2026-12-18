@@ -39,15 +39,14 @@ npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix)
 - **End screen:** thumbnails, unhide, save all, "Watch the Roast/Sayang version" (the flipped
   decks travel in the same link), and "Watch on your phone" on laptops.
 
-## Deploy (Cloudflare)
+## Deploy (Vercel)
 
-- Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`.
-  `wrangler.jsonc` serves `dist/` as static assets (no Worker code). `public/_headers` sets the CSP and other
-  security headers; add any new outside script or host there too.
+- `vercel.json` sets the Vite build (`npm run build` → `dist`) and the CSP and other security
+  headers for every response. Add any new outside script or host to the CSP there.
 - `SITE_URL` in `src/config.ts` is the live address (slide footers and link previews use it).
-- Page analytics: put the Cloudflare Web Analytics site token in `CF_ANALYTICS_TOKEN`. Leave
-  Cloudflare's automatic setup **off**: `src/analytics.ts` loads the beacon itself so it never runs
-  on story links, whose `#` holds names and stats.
+- Page analytics: turn on Web Analytics for the project in the Vercel dashboard (Analytics →
+  Enable). `src/analytics.ts` loads it from our own domain, never on story links (their `#` holds
+  names and stats), and strips the `#` from every URL it reports.
 - `node scripts/make-icons.mjs` redraws `public/og.png` and `public/apple-touch-icon.png`.
 
 ## Layout

@@ -1,23 +1,24 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { BEACON_SRC, beaconScript } from '../src/analytics';
+import { scrub, tracks } from '../src/analytics';
 
-describe('page analytics (Cloudflare Web Analytics)', () => {
-  it('stays off without a token', () => {
-    expect(beaconScript('', '')).toBeNull();
-  });
-
+describe('page analytics (Vercel Web Analytics)', () => {
   it('counts the landing and About pages', () => {
-    for (const hash of ['', '#about']) {
-      const s = beaconScript('abc123', hash)!;
-      expect(s.src).toBe(BEACON_SRC);
-      expect(s.defer).toBe(true);
-      expect(JSON.parse(s.dataset.cfBeacon!)).toEqual({ token: 'abc123', spa: false });
-    }
+    expect(tracks('')).toBe(true);
+    expect(tracks('#about')).toBe(true);
   });
 
   it('never loads on a story link, whose # carries names and stats', () => {
-    expect(beaconScript('abc123', '#s=v2.ABC')).toBeNull();
-    expect(beaconScript('abc123', '#s=v1.abc')).toBeNull();
+    expect(tracks('#s=v2.ABC')).toBe(false);
+    expect(tracks('#s=v1.abc')).toBe(false);
+  });
+
+  it('drops any view of a story link and strips the # from the rest', () => {
+    expect(scrub({ type: 'pageview', url: 'https://yapped2026.lol/#s=v2.ABC' })).toBeNull();
+    expect(scrub({ type: 'pageview', url: 'https://yapped2026.lol/#about' })).toEqual({
+      type: 'pageview',
+      url: 'https://yapped2026.lol/',
+    });
+    expect(scrub({ type: 'pageview', url: 'https://yapped2026.lol/' })?.url).toBe('https://yapped2026.lol/');
   });
 });

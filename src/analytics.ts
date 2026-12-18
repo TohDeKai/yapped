@@ -1,16 +1,22 @@
-// Page views via Cloudflare Web Analytics: cookieless, no chat data.
-// Loaded from here, not Cloudflare's dashboard toggle, so it can stay off
-// story links: their # holds names and stats, and the beacon reports the URL.
+// Page views via Vercel Web Analytics: cookieless, no chat data. The script and
+// its reports stay on our own domain (/_vercel/insights). Story links carry
+// names and stats after the #, so they are never tracked, and no URL leaves
+// with its # attached.
 
-export const BEACON_SRC = 'https://static.cloudflareinsights.com/beacon.min.js';
+import { type BeforeSendEvent, inject } from '@vercel/analytics';
 
-/** The beacon script for this page, or null where it must not run. */
-export function beaconScript(token: string, hash: string): HTMLScriptElement | null {
-  if (!token || hash.startsWith('#s=')) return null;
-  const s = document.createElement('script');
-  s.defer = true;
-  s.src = BEACON_SRC;
-  // spa: false, so moving to a story link inside the app never sends that URL.
-  s.dataset.cfBeacon = JSON.stringify({ token, spa: false });
-  return s;
+/** Whether this page may load analytics at all. */
+export const tracks = (hash: string) => !hash.startsWith('#s=');
+
+/** Runs on every report before it is sent: drops story links, strips the # from the rest. */
+export function scrub(event: BeforeSendEvent): BeforeSendEvent | null {
+  const at = event.url.indexOf('#');
+  if (at < 0) return event;
+  if (event.url.startsWith('#s=', at)) return null;
+  return { ...event, url: event.url.slice(0, at) };
+}
+
+export function startAnalytics(hash: string): void {
+  if (!tracks(hash)) return;
+  inject({ mode: import.meta.env.PROD ? 'production' : 'development', debug: false, beforeSend: scrub });
 }

@@ -8,7 +8,7 @@
 // (src/share-dict), written in QR alphanumeric characters (src/base43.ts), so
 // the QR code is about a quarter of the v1 size. v1 links still open.
 
-import { unzlibSync, zlibSync } from 'fflate';
+import { Unzlib, zlibSync } from 'fflate';
 import { fromBase43, toBase43 } from './base43';
 import { validDayDots } from './engine/layouts';
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
@@ -19,6 +19,8 @@ const V1 = 's=v1.';
 /** Everything before the QR-alphanumeric part of a link. */
 export const PREFIX = 's=v2.';
 const MAX_HASH = 16000; // far above any real story; stops oversized links early
+/** Bytes a link may unpack to. A 20-slide story with both flip decks is about 30 KB. */
+export const MAX_JSON = 256 * 1024;
 const THEMES = new Set<Theme>(['mint', 'blue', 'pink', 'kaya', 'chilli', 'purple', 'midnight']);
 const MASCOTS = new Set(Object.keys(MASCOT_THEME) as Mascot[]);
 const MAX_SLIDES = MAX_STORIES;
@@ -47,9 +49,56 @@ async function deflate(text: string): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+class TooBig extends Error {}
+
+/** Joins chunks into text, giving up once they pass MAX_JSON (a small link can unpack to megabytes). */
+function collector() {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  return {
+    add(chunk: Uint8Array) {
+      size += chunk.length;
+      if (size > MAX_JSON) throw new TooBig();
+      chunks.push(chunk);
+    },
+    text() {
+      const all = new Uint8Array(size);
+      let at = 0;
+      for (const c of chunks) {
+        all.set(c, at);
+        at += c.length;
+      }
+      return new TextDecoder().decode(all);
+    },
+  };
+}
+
 async function inflate(bytes: Uint8Array): Promise<string> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Response(stream).text();
+  const out = collector();
+  const reader = stream.getReader();
+  try {
+    for (let r = await reader.read(); !r.done; r = await reader.read()) out.add(r.value);
+  } catch (e) {
+    await reader.cancel().catch(() => {});
+    throw e;
+  }
+  return out.text();
+}
+
+/** v2 payloads: zlib with the frozen dictionary, fed in small pieces so the size cap bites early. */
+function unzlibCapped(bytes: Uint8Array): string {
+  const out = collector();
+  let done = false;
+  const z = new Unzlib({ dictionary: dict() }, (chunk, final) => {
+    out.add(chunk);
+    if (final) done = true;
+  });
+  const STEP = 256; // deflate packs at most ~1 KB per byte, so each push adds well under MAX_JSON
+  for (let i = 0; i < bytes.length; i += STEP) z.push(bytes.subarray(i, i + STEP), i + STEP >= bytes.length);
+  if (bytes.length === 0) z.push(bytes, true);
+  if (!done) throw new Error('Incomplete link');
+  return out.text();
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -172,7 +221,7 @@ export async function decodeStory(hash: string): Promise<SharedStory | null> {
   if (h.length > MAX_HASH) return null;
   try {
     let text: string;
-    if (h.startsWith(PREFIX)) text = new TextDecoder().decode(unzlibSync(fromBase43(h.slice(PREFIX.length)), { dictionary: dict() }));
+    if (h.startsWith(PREFIX)) text = unzlibCapped(fromBase43(h.slice(PREFIX.length)));
     else if (h.startsWith(V1)) text = await inflate(fromBase64Url(h.slice(V1.length)));
     else return null;
     const data = JSON.parse(text);

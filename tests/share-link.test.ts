@@ -4,7 +4,19 @@ import { pickSlides } from '../src/engine/stats';
 import { createHash } from 'node:crypto';
 import { ALPHABET, fromBase43, toBase43 } from '../src/base43';
 import { DICT } from '../src/share-dict/v2';
-import { PREFIX, QR_BITS, decodeStory, encodeStory, qrBits, qrSegments, qrStoryUrl, storyUrl } from '../src/share-link';
+import { deflateSync, zlibSync } from 'fflate';
+import {
+  MAX_JSON,
+  PREFIX,
+  QR_BITS,
+  decodeStory,
+  encodeStory,
+  storyJson,
+  qrBits,
+  qrSegments,
+  qrStoryUrl,
+  storyUrl,
+} from '../src/share-link';
 import { pickGroupSlides } from '../src/engine/group';
 import { parseGroupExport } from '../src/engine/parse';
 import { busyYear, exportOf, groupOf, groupYear } from './fixtures';
@@ -130,6 +142,27 @@ describe('story links (watch on your phone)', () => {
     expect(await decodeStory(`#${hash.slice(0, -3)}a${hash.slice(-2)}`)).toBeNull();
     expect(await decodeStory(`#${hash.slice(0, 40)}`)).toBeNull();
     expect(await decodeStory(`#${PREFIX}${'0'.repeat(20000)}`)).toBeNull();
+  });
+
+  it('rejects links that would unpack to far more than any real story', async () => {
+    // A tiny link can deflate to megabytes of valid JSON; stop before reading it all.
+    const real = storyJson(story());
+    expect(await decodeStory(await encodeStory(story()))).not.toBeNull();
+    const json = new TextEncoder().encode(`${real.slice(0, -1)},"pad":"${' '.repeat(5_000_000)}"}`);
+    const v2 = PREFIX + toBase43(zlibSync(json, { level: 9, dictionary: new TextEncoder().encode(DICT) }));
+    expect(v2.length).toBeLessThan(16000);
+    expect(await decodeStory(`#${v2}`)).toBeNull();
+    const raw = deflateSync(json, { level: 9 });
+    const v1 = `s=v1.${Buffer.from(raw).toString('base64url')}`;
+    expect(await decodeStory(`#${v1}`)).toBeNull();
+    expect(MAX_JSON).toBeLessThan(json.length);
+  });
+
+  it('opens the largest real story, every flip deck included', async () => {
+    const chat = parseExport(exportOf(busyYear()), 2026);
+    const deck = (m: 'nice' | 'roast' | 'mix') => pickSlides(chat, m, 15).slides;
+    const s = { year: 2026, mode: 'mix' as const, slides: deck('mix'), alts: { nice: deck('nice'), roast: deck('roast') } };
+    expect(await decodeStory(await encodeStory(s))).not.toBeNull();
   });
 
   it('round-trips the slides through the link', async () => {

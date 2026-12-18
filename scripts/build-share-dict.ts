@@ -1,13 +1,14 @@
 // Builds the compression dictionary for story links: decks made from the fake
 // test chats, so the link only has to store what differs from the usual copy.
-// Usage: npx tsx scripts/build-share-dict.ts > src/share-dict/v3.ts  (next version)
+// Usage: npx tsx scripts/build-share-dict.ts > src/share-dict/v4.ts  (next version,
+// after pointing storyJsonV3 below at the new link format)
 //
 // A dictionary is frozen once links using it exist: never edit a published one.
 // Copy changes just make links slightly longer until the next version.
 import { pickGroupSlides } from '../src/engine/group';
 import { parseExport, parseGroupExport } from '../src/engine/parse';
 import { type Mode, pickSlides } from '../src/engine/stats';
-import { storyJson } from '../src/share-link';
+import { storyJsonV3 as storyJson } from '../src/share-link';
 import { busyYear, exportOf, groupOf, groupYear } from '../tests/fixtures';
 
 const MODES: Mode[] = ['nice', 'roast', 'mix'];

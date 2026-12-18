@@ -4,17 +4,22 @@ import { pickSlides } from '../src/engine/stats';
 import { createHash } from 'node:crypto';
 import { ALPHABET, fromBase43, toBase43 } from '../src/base43';
 import { DICT } from '../src/share-dict/v2';
+import { DICT as DICT_V3 } from '../src/share-dict/v3';
 import { deflateSync, zlibSync } from 'fflate';
 import {
   MAX_JSON,
   PREFIX,
   QR_BITS,
+  TEXT_PREFIX,
   decodeStory,
   encodeStory,
+  encodeStoryText,
+  encodeStoryV2,
   storyJson,
   qrBits,
   qrSegments,
   qrStoryUrl,
+  qrUrl,
   storyUrl,
 } from '../src/share-link';
 import { pickGroupSlides } from '../src/engine/group';
@@ -59,7 +64,8 @@ describe('story links (watch on your phone)', () => {
     ];
     const back = await decodeStory(await encodeStory({ year: 2026, slides }));
     expect(back!.slides[0].chart).toEqual(slides[0].chart);
-    expect(back!.slides[1].lists).toEqual(slides[1].lists);
+    // Sizes are scaled so the largest is 99: the pair keeps its proportions.
+    expect(back!.slides[1].lists![0].items[0]).toEqual({ text: 'more messages', count: '↑ 32%', spark: [75, 99] });
   });
 
   it('carries a 20-story deck', async () => {
@@ -101,7 +107,7 @@ describe('story links (watch on your phone)', () => {
     const junk = () => Array.from({ length: 280 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
     const noisy = () => slides.map((s) => ({ ...s, body: junk() }));
     const story = { year: 2026, mode: 'mix' as const, slides, alts: { nice: noisy(), roast: noisy() } };
-    expect(qrBits(await storyUrl('https://yapped.example/', story))).toBeGreaterThan(QR_BITS);
+    expect(qrBits(await qrUrl('https://yapped.example/', story))).toBeGreaterThan(QR_BITS);
     const url = await qrStoryUrl('https://yapped.example/', story);
     expect(qrBits(url)).toBeLessThanOrEqual(QR_BITS);
     const back = await decodeStory(new URL(url).hash);
@@ -115,7 +121,54 @@ describe('story links (watch on your phone)', () => {
     expect(hash.slice(PREFIX.length)).toMatch(/^[0-9A-Z*+\-./:]+$/);
     const segs = qrSegments(`https://yapped.example/#${hash}`);
     expect(segs.map((s) => s.mode)).toEqual(['byte', 'alphanumeric']);
-    expect(segs[0].data).toBe('https://yapped.example/#s=v2.');
+    expect(segs[0].data).toBe('https://yapped.example/#s=v3.');
+  });
+
+  it('writes copied links in base64url, which takes fewer characters', async () => {
+    const qr = await encodeStory(story());
+    const text = await encodeStoryText(story());
+    expect(text.startsWith(TEXT_PREFIX)).toBe(true);
+    expect(text.slice(TEXT_PREFIX.length)).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(text.length).toBeLessThan(qr.length * 0.92);
+    expect(await decodeStory(`#${text}`)).toEqual(await decodeStory(`#${qr}`));
+  });
+
+  it('makes links at least 20% shorter than v2 did', async () => {
+    // Group fixture: its names and numbers are not what the dictionaries were built from.
+    const g = parseGroupExport(groupOf(groupYear(2026, 90)), 2026);
+    const deck = (m: 'nice' | 'roast' | 'mix') => pickGroupSlides(g, m).slides;
+    const s = { year: 2026, mode: 'nice' as const, slides: deck('nice'), alts: { roast: deck('roast'), mix: deck('mix') } };
+    const v2 = await encodeStoryV2(s);
+    expect((await encodeStoryText(s)).length).toBeLessThan(v2.length * 0.8);
+    expect(qrBits(await qrUrl('https://yapped.example/', s))).toBeLessThan(qrBits(`https://yapped.example/#${v2}`) * 0.9);
+  });
+
+  it('scales bar sizes but keeps what the bars say', async () => {
+    const base = story().slides[0];
+    const bars = [
+      { label: 'Kai', value: 1.8816067653276956, display: '1.9 per turn' },
+      { label: 'Sam', value: 1.9194915254237288, display: '1.9 per turn' },
+    ];
+    const chart = { kind: 'hours' as const, values: [0, 150, 300], highlight: 2 };
+    const back = await decodeStory(await encodeStory({ year: 2026, slides: [{ ...base, bars, chart }] }));
+    expect(back!.slides[0].bars).toEqual([
+      { label: 'Kai', value: 97, display: '1.9 per turn' },
+      { label: 'Sam', value: 99, display: '1.9 per turn' },
+    ]);
+    expect(back!.slides[0].chart).toEqual({ kind: 'hours', values: [0, 50, 99], highlight: 2 });
+  });
+
+  it('still opens v2 links sent before v3', async () => {
+    // Made by the v2 encoder; never regenerate.
+    const back = await decodeStory(`#${V2_LINK}`);
+    expect(back).toMatchObject({ year: 2026, mode: 'nice' });
+    expect(back!.slides[0]).toMatchObject({ id: 'intro', title: 'messages sent this year' });
+    const s = story();
+    expect((await decodeStory(await encodeStoryV2(s)))!.slides).toHaveLength(s.slides.length);
+  });
+
+  it('never changes the v3 dictionary, so v3 links keep opening', () => {
+    expect(createHash('sha256').update(DICT_V3).digest('hex').slice(0, 16)).toBe('2331f4b7010c6c3c');
   });
 
   it('makes links much shorter than v1 did', async () => {
@@ -149,9 +202,12 @@ describe('story links (watch on your phone)', () => {
     const real = storyJson(story());
     expect(await decodeStory(await encodeStory(story()))).not.toBeNull();
     const json = new TextEncoder().encode(`${real.slice(0, -1)},"pad":"${' '.repeat(5_000_000)}"}`);
-    const v2 = PREFIX + toBase43(zlibSync(json, { level: 9, dictionary: new TextEncoder().encode(DICT) }));
+    const v2 = `s=v2.${toBase43(zlibSync(json, { level: 9, dictionary: new TextEncoder().encode(DICT) }))}`;
     expect(v2.length).toBeLessThan(16000);
     expect(await decodeStory(`#${v2}`)).toBeNull();
+    const v3 = PREFIX + toBase43(zlibSync(json, { level: 9, dictionary: new TextEncoder().encode(DICT_V3) }));
+    expect(v3.length).toBeLessThan(16000);
+    expect(await decodeStory(`#${v3}`)).toBeNull();
     const raw = deflateSync(json, { level: 9 });
     const v1 = `s=v1.${Buffer.from(raw).toString('base64url')}`;
     expect(await decodeStory(`#${v1}`)).toBeNull();
@@ -174,9 +230,10 @@ describe('story links (watch on your phone)', () => {
     const yapper = (x: typeof s.slides) => x.find((y) => y.id === 'yapper')!;
     expect(yapper(back!.slides)).toMatchObject({
       title: yapper(s.slides).title,
-      bars: yapper(s.slides).bars,
       mascot: yapper(s.slides).mascot,
     });
+    const said = (x: typeof s.slides) => yapper(x).bars!.map(({ label, display }) => [label, display]);
+    expect(said(back!.slides)).toEqual(said(s.slides));
     const vocab = (x: typeof s.slides) => x.find((y) => y.id === 'vocab')!.lists;
     expect(vocab(back!.slides)).toEqual(vocab(s.slides));
   });
@@ -232,14 +289,14 @@ describe('story links (watch on your phone)', () => {
     expect(s.slides[1].bars).toHaveLength(5);
     const back = (await decodeStory(await encodeStory(s)))!;
     expect(back).not.toBeNull();
-    expect(back.slides[1].bars).toEqual(s.slides[1].bars);
+    expect(back.slides[1].bars!.map((b) => b.display)).toEqual(s.slides[1].bars!.map((b) => b.display));
   });
 
   it('ignores links that are broken, tampered with or from another version', async () => {
     const good = await encodeStory(story());
     expect(await decodeStory('')).toBeNull();
     expect(await decodeStory('#nothing')).toBeNull();
-    expect(await decodeStory(good.replace('v2.', 'v9.'))).toBeNull();
+    expect(await decodeStory(good.replace('v3.', 'v9.'))).toBeNull();
     expect(await decodeStory(good.slice(0, -10) + 'AAAAAAAAAA')).toBeNull();
   });
 
@@ -251,3 +308,7 @@ describe('story links (watch on your phone)', () => {
     expect(await decodeStory(await encodeStory(bad2))).toBeNull();
   });
 });
+
+// A v2 link made before v3 (two slides of a fixture chat).
+const V2_LINK =
+  's=v2.FNH183JFKS04T:EFK3:01PSWQIF84FVC4SAC3Q0SP2CK9Z0E:19-NQ65Q2+L+:C/*1OGFE9E3RTN6MK843SI67D-8L/D4ONHAUCH8UGCGLTGOD7GIK96YAJ6SJ6*6JCP5JI0I4M9M4MPTG.1M*IP3+D:B:4CD/5S589R1JX4KRDF.1J:4.8DB40NOW52';

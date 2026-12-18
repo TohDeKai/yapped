@@ -4,20 +4,29 @@
 //
 // Anyone can craft a link, so decoding validates every field before use.
 //
-// v2 (current): zlib (deflate + checksum) with a shared dictionary of the app's usual story copy
-// (src/share-dict), written in QR alphanumeric characters (src/base43.ts), so
-// the QR code is about a quarter of the v1 size. v1 links still open.
+// v3 (current): each slide as a plain array (no field names), bar and chart
+// values scaled to 0..99 (they only set bar sizes), then zlib with a frozen
+// dictionary of the app's usual copy (src/share-dict/v3.ts). QR links write it
+// in QR alphanumeric characters (src/base43.ts, "s=v3."); copied links in
+// base64url, which takes fewer characters ("s=v3u."). About 30% shorter than v2.
+//
+// v2: the story as JSON with named fields, zlib with the v2 dictionary, base43.
+// v1: plain deflate, base64url. Both still open.
 
 import { Unzlib, zlibSync } from 'fflate';
 import { fromBase43, toBase43 } from './base43';
 import { validDayDots } from './engine/layouts';
 import { MASCOT_THEME, type Mascot, type Theme } from './engine/mascots';
-import { MAX_STORIES, type Mode, type Slide } from './engine/stats';
+import { type ListRow, MAX_STORIES, type Mode, type Slide } from './engine/stats';
 import { DICT as DICT_V2 } from './share-dict/v2';
+import { DICT as DICT_V3 } from './share-dict/v3';
 
 const V1 = 's=v1.';
-/** Everything before the QR-alphanumeric part of a link. */
-export const PREFIX = 's=v2.';
+const V2 = 's=v2.';
+/** Everything before the QR-alphanumeric part of a QR link. */
+export const PREFIX = 's=v3.';
+/** A copied link: the same payload in base64url. */
+export const TEXT_PREFIX = 's=v3u.';
 const MAX_HASH = 16000; // far above any real story; stops oversized links early
 /** Bytes a link may unpack to. A 20-slide story with both flip decks is about 30 KB. */
 export const MAX_JSON = 256 * 1024;
@@ -86,11 +95,11 @@ async function inflate(bytes: Uint8Array): Promise<string> {
   return out.text();
 }
 
-/** v2 payloads: zlib with the frozen dictionary, fed in small pieces so the size cap bites early. */
-function unzlibCapped(bytes: Uint8Array): string {
+/** v2/v3 payloads: zlib with a frozen dictionary, fed in small pieces so the size cap bites early. */
+function unzlibCapped(bytes: Uint8Array, dictionary: Uint8Array): string {
   const out = collector();
   let done = false;
-  const z = new Unzlib({ dictionary: dict() }, (chunk, final) => {
+  const z = new Unzlib({ dictionary }, (chunk, final) => {
     out.add(chunk);
     if (final) done = true;
   });
@@ -112,19 +121,115 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-let dictBytes: Uint8Array | undefined;
-const dict = () => (dictBytes ??= new TextEncoder().encode(DICT_V2));
+let dict2: Uint8Array | undefined;
+let dict3: Uint8Array | undefined;
+const dictV2 = () => (dict2 ??= new TextEncoder().encode(DICT_V2));
+const dictV3 = () => (dict3 ??= new TextEncoder().encode(DICT_V3));
 
-/** The story as the JSON a link carries (also what the dictionary is built from). */
+/** The story as v1/v2 links carry it: JSON with named fields. */
 export function storyJson(story: SharedStory): string {
   const alts = Object.fromEntries(Object.entries(story.alts ?? {}).map(([m, deck]) => [m, deck!.map(pack)]));
   return JSON.stringify({ y: story.year, s: story.slides.map(pack), m: story.mode, a: alts });
 }
 
-/** The text after "#" for a story link. */
+// ---------- v3: slides as arrays ----------
+// A missing part is written as 0. Order matters: never reorder, only append (and bump the version).
+
+/** Sizes only: values scaled so the largest is 99. Small whole numbers stay as they are. */
+function scaled(values: number[], max = Math.max(0, ...values)): number[] {
+  if (max <= 99 && values.every(Number.isInteger)) return values;
+  return values.map((v) => (max > 0 ? Math.round((99 * v) / max) : 0));
+}
+
+const opt = <T, U>(v: T | undefined, f: (x: T) => U): U | 0 => (v === undefined ? 0 : f(v));
+const row = (r: ListRow) => [r.text, r.count ?? 0, opt(r.spark, (p) => scaled(p))];
+
+function packV3(s: Slide): unknown[] {
+  const p = pack(s);
+  const barValues = scaled(p.bars?.map((b) => b.value) ?? []);
+  return [
+    p.id,
+    p.fixed ? 1 : 0,
+    p.theme,
+    p.mascot,
+    p.kicker,
+    p.title,
+    p.big ?? 0,
+    p.body ?? 0,
+    opt(p.bars, (bars) => bars.map((b, i) => [b.label, barValues[i], b.display])),
+    opt(p.chart, (c) => {
+      const all = scaled([...c.values, ...(c.prev ?? [])]);
+      return [c.kind, all.slice(0, c.values.length), c.highlight, c.prev ? all.slice(c.values.length) : 0];
+    }),
+    opt(p.lists, (lists) => lists.map((l) => [l.who, l.items.map(row), l.ranked === undefined ? 0 : l.ranked ? 1 : 2, opt(l.emoji, row)])),
+    opt(p.days, (d) => [d.mask, d.len, d.hi ?? 0, d.gap ?? 0]),
+  ];
+}
+
+/** The story as a v3 link carries it (also what the v3 dictionary is built from). */
+export function storyJsonV3(story: SharedStory): string {
+  const alts = Object.fromEntries(Object.entries(story.alts ?? {}).map(([m, deck]) => [m, deck!.map(packV3)]));
+  return JSON.stringify([story.year, story.mode ?? 0, story.slides.map(packV3), alts]);
+}
+
+/** Back to the v2 shape, for the usual checks. Anything malformed is left for validSlide to reject. */
+function unpackV3(t: any): unknown {
+  if (!Array.isArray(t) || t.length !== 12) return null;
+  const [id, fixed, theme, mascot, kicker, title, big, body, bars, chart, lists, days] = t;
+  const und = (v: unknown) => (v === 0 ? undefined : v);
+  const arr = (v: unknown, f: (x: any) => unknown) => (v === 0 ? undefined : Array.isArray(v) ? v.map(f) : v);
+  const tup = (v: unknown, f: (x: any[]) => unknown) => (v === 0 ? undefined : Array.isArray(v) ? f(v) : v);
+  const unrow = (r: any) => tup(r, ([text, count, spark]) => ({ text, count: und(count), spark: und(spark) }));
+  return {
+    id,
+    fixed: fixed === 1 ? true : fixed === 0 ? false : fixed,
+    theme,
+    mascot,
+    kicker,
+    title,
+    big: und(big),
+    body: und(body),
+    bars: arr(bars, (b) => tup(b, ([label, value, display]) => ({ label, value, display }))),
+    chart: tup(chart, ([kind, values, highlight, prev]) => ({ kind, values, highlight, prev: und(prev) })),
+    lists: arr(lists, (l) =>
+      tup(l, ([who, items, ranked, emoji]) => ({
+        who,
+        items: arr(items, unrow),
+        ranked: ranked === 0 ? undefined : ranked === 1 ? true : ranked === 2 ? false : ranked,
+        emoji: emoji === 0 ? undefined : unrow(emoji),
+      })),
+    ),
+    days: tup(days, ([mask, len, hi, gap]) => ({ mask, len, hi: und(hi), gap: und(gap) })),
+  };
+}
+
+/** v3 JSON back to the v2 object shape: { y, s, m, a }. */
+function fromV3(data: unknown): unknown {
+  if (!Array.isArray(data) || data.length !== 4) return null;
+  const [y, m, s, a] = data;
+  const deck = (d: unknown) => (Array.isArray(d) ? d.map(unpackV3) : d);
+  const alts = a && typeof a === 'object' && !Array.isArray(a) ? Object.fromEntries(Object.entries(a).map(([k, d]) => [k, deck(d)])) : a;
+  return { y, m: m === 0 ? undefined : m, s: deck(s), a: alts };
+}
+
+function zipV3(story: SharedStory): Uint8Array {
+  return zlibSync(new TextEncoder().encode(storyJsonV3(story)), { level: 9, dictionary: dictV3() });
+}
+
+/** The text after "#" for a QR link (QR alphanumeric characters). */
 export async function encodeStory(story: SharedStory): Promise<string> {
+  return PREFIX + toBase43(zipV3(story));
+}
+
+/** The text after "#" for a copied link: the same story in fewer characters. */
+export async function encodeStoryText(story: SharedStory): Promise<string> {
+  return TEXT_PREFIX + toBase64Url(zipV3(story));
+}
+
+/** v2 links: named-field JSON, v2 dictionary, base43. Kept so links already sent still open. */
+export async function encodeStoryV2(story: SharedStory): Promise<string> {
   const bytes = new TextEncoder().encode(storyJson(story));
-  return PREFIX + toBase43(zlibSync(bytes, { level: 9, dictionary: dict() }));
+  return V2 + toBase43(zlibSync(bytes, { level: 9, dictionary: dictV2() }));
 }
 
 /** v1 links: plain deflate, base64url. Kept so links already sent still open. */
@@ -132,25 +237,35 @@ export async function encodeStoryV1(story: SharedStory): Promise<string> {
   return V1 + toBase64Url(await deflate(storyJson(story)));
 }
 
-export async function storyUrl(base: string, story: SharedStory): Promise<string> {
+async function urlWith(base: string, hash: string): Promise<string> {
   const u = new URL(base);
   u.search = '';
-  u.hash = await encodeStory(story);
+  u.hash = hash;
   return u.toString();
+}
+
+/** The link to copy and paste. */
+export async function storyUrl(base: string, story: SharedStory): Promise<string> {
+  return urlWith(base, await encodeStoryText(story));
+}
+
+/** The link for a QR code (written so the QR code stays small). */
+export async function qrUrl(base: string, story: SharedStory): Promise<string> {
+  return urlWith(base, await encodeStory(story));
 }
 
 /** Data bits the largest QR code holds (version 40, low error correction). */
 export const QR_BITS = 23648;
 
 /**
- * How a link goes into a QR code: the start as ordinary text, a v2 story part
+ * How a link goes into a QR code: the start as ordinary text, a v2/v3 story part
  * in the denser alphanumeric mode (the QR library finds that split itself;
  * this mirrors it to size the code).
  */
 export function qrSegments(url: string): { data: string; mode: 'byte' | 'alphanumeric' }[] {
-  const at = url.indexOf(`#${PREFIX}`);
-  if (at < 0) return [{ data: url, mode: 'byte' }];
-  const cut = at + 1 + PREFIX.length;
+  const prefix = [PREFIX, V2].find((p) => url.includes(`#${p}`));
+  if (!prefix) return [{ data: url, mode: 'byte' }];
+  const cut = url.indexOf(`#${prefix}`) + 1 + prefix.length;
   return [
     { data: url.slice(0, cut), mode: 'byte' as const },
     { data: url.slice(cut), mode: 'alphanumeric' as const },
@@ -171,9 +286,9 @@ export function qrBits(url: string): number {
  * whole deck, it just can't switch versions at the end.
  */
 export async function qrStoryUrl(base: string, story: SharedStory): Promise<string> {
-  const full = await storyUrl(base, story);
+  const full = await qrUrl(base, story);
   if (qrBits(full) <= QR_BITS || !story.alts) return full;
-  return storyUrl(base, { ...story, alts: {} });
+  return qrUrl(base, { ...story, alts: {} });
 }
 
 // ---------- validation ----------
@@ -215,16 +330,17 @@ function validSlide(v: any): v is Packed {
   return true;
 }
 
-/** Reads a story from a URL hash ("#s=v2...." or an older "#s=v1...."). Returns null for anything invalid. */
+/** Reads a story from a URL hash ("#s=v3....", "#s=v3u...." or an older v2/v1 one). Returns null for anything invalid. */
 export async function decodeStory(hash: string): Promise<SharedStory | null> {
   const h = hash.replace(/^#/, '');
   if (h.length > MAX_HASH) return null;
   try {
-    let text: string;
-    if (h.startsWith(PREFIX)) text = unzlibCapped(fromBase43(h.slice(PREFIX.length)));
-    else if (h.startsWith(V1)) text = await inflate(fromBase64Url(h.slice(V1.length)));
+    let data: any;
+    if (h.startsWith(PREFIX)) data = fromV3(JSON.parse(unzlibCapped(fromBase43(h.slice(PREFIX.length)), dictV3())));
+    else if (h.startsWith(TEXT_PREFIX)) data = fromV3(JSON.parse(unzlibCapped(fromBase64Url(h.slice(TEXT_PREFIX.length)), dictV3())));
+    else if (h.startsWith(V2)) data = JSON.parse(unzlibCapped(fromBase43(h.slice(V2.length)), dictV2()));
+    else if (h.startsWith(V1)) data = JSON.parse(await inflate(fromBase64Url(h.slice(V1.length))));
     else return null;
-    const data = JSON.parse(text);
     if (!data || !isNum(data.y) || data.y < 2000 || data.y > 2100) return null;
     const deck = (d: unknown): Slide[] | null => {
       if (!Array.isArray(d) || d.length === 0 || d.length > MAX_SLIDES || !d.every(validSlide)) return null;

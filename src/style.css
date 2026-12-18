@@ -986,12 +986,12 @@ body.busy .drop {
   white-space: nowrap;
 }
 
-/* The Reddit mark, before every r/Yapped link. Mint to match the site. */
+/* The Reddit mark, before every r/Yapped link, in Reddit orange. */
 .reddit-icon {
   display: inline-flex;
   vertical-align: -0.15em;
   margin-right: 0.35em;
-  color: var(--mint);
+  color: #ff4500;
   font-size: 1.1em;
 }
 

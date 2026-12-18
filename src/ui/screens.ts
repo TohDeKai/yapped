@@ -41,7 +41,12 @@ export function header(nav = false): HTMLElement {
   const mark = el(nav ? 'a' : 'span', 'brand-mark', 'yapped', el('span', 'dot', '.'));
   if (nav) (mark as HTMLAnchorElement).href = '#';
   const pill = el('span', 'pill', '#Yapped2026');
-  return el('header', 'site-header', mark, nav ? el('nav', 'site-nav', link('About', '#about', 'nav-link'), pill) : pill);
+  return el(
+    'header',
+    'site-header',
+    mark,
+    nav ? el('nav', 'site-nav', link('Help', '#help', 'nav-link'), link('About', '#about', 'nav-link'), pill) : pill,
+  );
 }
 
 function privacyLine(text: string): HTMLElement {
@@ -180,7 +185,7 @@ const STEPS: [string, string, string][] = [
 ];
 
 export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElement {
-  const error = el('p', 'error', state.error ?? '');
+  const error = el('p', 'error', state.error ?? '', state.error ? link(' See the fixes →', '#help', 'error-help') : null);
   error.setAttribute('role', 'alert');
   const drop = dropZone(h.onFile);
 
@@ -234,6 +239,7 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
         'steps',
         ...STEPS.map(([a, b, c], i) => el('li', '', el('span', 'step-num', String(i + 1)), el('span', '', a, el('b', '', b), c))),
       ),
+      link('Stuck exporting? See the fixes →', '#help', 'about-link help-link'),
       drop,
       error,
     );

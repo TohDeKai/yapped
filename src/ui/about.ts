@@ -8,7 +8,7 @@ import { redditIcon } from './dom';
 import { el, mascotEl, renderSlide } from './slide';
 import { header } from './screens';
 
-function link(text: string, href: string, cls: string, external = false): HTMLAnchorElement {
+export function link(text: string, href: string, cls: string, external = false): HTMLAnchorElement {
   const a = el('a', cls, href === REDDIT_URL ? redditIcon() : null, text) as HTMLAnchorElement;
   a.href = href;
   if (external) {

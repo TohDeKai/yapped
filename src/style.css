@@ -2044,6 +2044,102 @@ a.btn {
   }
 }
 
+/* ---------- help ---------- */
+
+.help-link {
+  font-size: 14px;
+}
+
+.error-help {
+  color: var(--mint);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.help-list {
+  display: grid;
+  gap: 18px;
+  max-width: 900px;
+}
+
+.help-item {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 20px;
+  align-items: start;
+  background: #15151c;
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  padding: 22px 24px;
+}
+
+.help-item.has-clip {
+  grid-template-columns: 1fr minmax(0, 280px);
+}
+
+.help-mascot svg {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+}
+
+.help-q {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(20px, 2.2vw, 26px);
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+}
+
+.help-p {
+  font-size: 16px;
+  line-height: 1.5;
+  color: #c9c9d3;
+  margin: 0 0 10px;
+}
+
+.help-p b {
+  color: var(--cloud);
+}
+
+.help-body .btn {
+  margin-top: 6px;
+}
+
+.help-clip {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid #ffffff14;
+}
+
+/* Help + About + the hashtag don't fit beside the logo on small phones. */
+@media (max-width: 430px) {
+  .site-nav {
+    gap: 14px;
+  }
+  .site-nav .pill {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .help-clip {
+    max-width: 360px;
+  }
+  .help-item,
+  .help-item.has-clip {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 18px;
+  }
+  .help-mascot svg {
+    width: 56px;
+    height: 56px;
+  }
+}
+
 /* ---------- layouts other than classic (src/ui/layouts.ts) ---------- */
 
 .sticker svg {

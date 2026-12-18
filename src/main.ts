@@ -3,7 +3,8 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/700.css';
 import './style.css';
-import { ExportError, checkExportSize, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
+import { readExportFiles } from './engine/html-export';
+import { ExportError, isGroup, parseAnyExport, withoutMembers, type Chat, type GroupChat } from './engine/parse';
 import { pickGroupSlides } from './engine/group';
 import { FIXED_STORIES, MAX_STORIES, pickSlides, type Mode, type Slide } from './engine/stats';
 import { WRAP_YEAR } from './config';
@@ -13,6 +14,7 @@ import { isPhone, qrSvg, sendLink } from './links';
 import { el } from './ui/slide';
 import { MODE_INFO, renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from './ui/screens';
 import { startViewer } from './ui/viewer';
+import { filesFromDrop } from './ui/files';
 import { renderAbout } from './ui/about';
 import { renderHelp } from './ui/help';
 import { createNav } from './nav';
@@ -25,7 +27,7 @@ const siteUrl = () => location.origin + location.pathname;
 
 function errorText(e: unknown): string {
   if (e instanceof ExportError) return e.message;
-  if (e instanceof SyntaxError) return 'That file isn’t valid JSON. Make sure you picked “Machine-readable JSON” when exporting.';
+  if (e instanceof SyntaxError) return 'That file isn’t a Telegram export Yapped can read. Drop the export folder, or result.json from it.';
   return `Something went wrong: ${(e as Error).message}`;
 }
 
@@ -47,7 +49,7 @@ function drawLanding(error?: string): undefined {
     renderLanding(
       { phone, error },
       {
-        onFile: load,
+        onFiles: load,
         onSendLink: async () => {
           const r = await sendLink(siteUrl(), navigator, linkText);
           if (r === 'copied') toast('Link copied. Paste it into Saved Messages.');
@@ -65,11 +67,10 @@ function drawLanding(error?: string): undefined {
   else window.scrollTo(0, 0);
 }
 
-async function load(file: File) {
+async function load(files: File[]) {
   document.body.classList.add('busy');
   try {
-    checkExportSize(file.size);
-    const chat = parseAnyExport(JSON.parse(await file.text()), WRAP_YEAR);
+    const chat = parseAnyExport(await readExportFiles(files), WRAP_YEAR);
     if (isGroup(chat)) {
       nav.push(() => {
         app.replaceChildren(
@@ -190,7 +191,7 @@ async function handoff(story: SharedStory, who: string) {
   });
 }
 
-// Drop result.json anywhere on the landing page.
+// Drop result.json or the export folder anywhere on the landing page.
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
   document.body.classList.add('dragging');
@@ -202,8 +203,10 @@ window.addEventListener('drop', (e) => {
   e.preventDefault();
   document.body.classList.remove('dragging');
   if ((e.target as HTMLElement).closest?.('.drop')) return; // the zone handles its own drop
-  const f = e.dataTransfer?.files?.[0];
-  if (f && app.querySelector('.landing')) load(f);
+  if (!app.querySelector('.landing')) return;
+  filesFromDrop(e.dataTransfer).then((f) => {
+    if (f.length) load(f);
+  });
 });
 
 function about() {

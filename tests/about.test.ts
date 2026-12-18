@@ -87,7 +87,7 @@ describe('about page', () => {
   });
 
   it('is linked from the landing page', () => {
-    const el = renderLanding({ phone: false }, { onFile: () => {}, onSendLink: () => {}, onCopyLink: () => {} });
+    const el = renderLanding({ phone: false }, { onFiles: () => {}, onSendLink: () => {}, onCopyLink: () => {} });
     expect(hrefs(el).filter((h) => h === '#about').length).toBe(2);
   });
 });

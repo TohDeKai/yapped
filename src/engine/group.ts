@@ -41,7 +41,7 @@ import {
   type Tone,
   type Wrapped,
 } from './stats';
-import { dayDots, spreadLayouts } from './layouts';
+import { dayDots, orderVersus, spreadLayouts } from './layouts';
 import { SINGLISH, STOPWORDS, censor, emojisIn, laughsIn, swearsIn, words, wordRows } from './text';
 import { isQuiet, starterPack, warmUp } from './quiet';
 
@@ -986,5 +986,5 @@ export function pickGroupSlides(chat: GroupChat, mode: Mode = 'nice', me?: numbe
     rest,
     lead,
   );
-  return { mode, slides: spreadThemes(spreadLayouts(slides, pinned)), pool };
+  return { mode, slides: spreadThemes(spreadLayouts(slides.map(orderVersus), pinned)), pool: pool.map(orderVersus) };
 }

@@ -4,11 +4,12 @@
 import { REDDIT_URL, REPO_URL } from '../config';
 import { GALLERY_YEAR, gallery, type GalleryCard, type GalleryKind } from '../about/gallery';
 import { HOW } from '../about/how';
+import { redditIcon } from './dom';
 import { el, mascotEl, renderSlide } from './slide';
 import { header } from './screens';
 
 function link(text: string, href: string, cls: string, external = false): HTMLAnchorElement {
-  const a = el('a', cls, text) as HTMLAnchorElement;
+  const a = el('a', cls, href === REDDIT_URL ? redditIcon() : null, text) as HTMLAnchorElement;
   a.href = href;
   if (external) {
     a.target = '_blank';

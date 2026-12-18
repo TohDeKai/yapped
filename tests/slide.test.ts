@@ -27,10 +27,10 @@ describe('renderSlide', () => {
     expect([W, H]).toEqual([1080, 1920]);
   });
 
-  it('carries the brand footer and hashtag', () => {
+  it('carries the brand footer without a hashtag', () => {
     const text = renderSlide(base, 0, 2026).querySelector('.footer')!.textContent!;
     expect(text).toContain('yapped.');
-    expect(text).toContain('#Yapped2026');
+    expect(text).not.toContain('#');
   });
 
   it('points people at the site by its bare domain', () => {

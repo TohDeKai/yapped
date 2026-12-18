@@ -203,7 +203,6 @@ export function renderSlide(s: Slide, _index: number, year: number): HTMLElement
       'div',
       'footer',
       el('span', 'wordmark', 'yapped', el('span', 'dot', '.')),
-      el('span', 'tag', `#Yapped${year}`),
       el('span', 'cta', SITE_URL ? bareDomain(SITE_URL) : 'Make yours ↗'),
     ),
   );

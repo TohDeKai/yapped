@@ -18,7 +18,7 @@ export interface HelpItem {
   clip?: { name: string; alt: string };
 }
 
-export const TELEGRAM_DESKTOP_URL = 'https://desktop.telegram.org/';
+export const TELEGRAM_DESKTOP_URL = 'https://web.telegram.org/a/get/';
 
 export const HELP: HelpItem[] = [
   {
@@ -34,7 +34,7 @@ export const HELP: HelpItem[] = [
       [
         'Some Telegram apps, like the Mac App Store one, don’t seem to have it. Get ',
         'Telegram Desktop',
-        ' from desktop.telegram.org instead. On a Mac, use the main macOS download button, not the App Store link on that page.',
+        ' from web.telegram.org/a/get instead, and skip any Mac App Store link.',
       ],
     ],
   },

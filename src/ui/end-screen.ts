@@ -2,6 +2,8 @@
 // share one, hide or bring back slides, save them all, or start again.
 
 import type { Slide } from '../engine/stats';
+import { REDDIT_URL } from '../config';
+import { redditIcon } from './dom';
 import { H, W, el, renderSlide } from './slide';
 
 const THUMB_SCALE = 0.14;
@@ -43,6 +45,15 @@ function thumb(slide: Slide, index: number, year: number, hidden: boolean, actio
   return el('figure', `thumb${hidden ? ' is-hidden' : ''}`, frame, el('figcaption', 'thumb-actions', ...actions));
 }
 
+/** Asks for feedback on r/Yapped. A plain link: nothing from the chat goes with it. */
+function feedback(): HTMLElement {
+  const a = el('a', 'end-feedback-link', redditIcon(), 'r/Yapped') as HTMLAnchorElement;
+  a.href = REDDIT_URL;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return el('p', 'end-feedback', 'Any feedback? Roasts, bugs, ideas: tell us on ', a, '.');
+}
+
 export function renderEndScreen(state: EndScreenState, h: EndScreenHandlers): HTMLElement {
   const shown = state.visible.map((s, i) =>
     thumb(
@@ -74,5 +85,6 @@ export function renderEndScreen(state: EndScreenState, h: EndScreenHandlers): HT
       button('Watch again', 'ghost', h.onReplay),
       button('New chat', 'ghost', h.onNewChat),
     ),
+    feedback(),
   );
 }

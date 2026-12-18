@@ -57,4 +57,12 @@ describe('end screen', () => {
     expect(h.onReplay).toHaveBeenCalled();
     expect(h.onNewChat).toHaveBeenCalled();
   });
+
+  it('asks for feedback with a link to r/Yapped', () => {
+    const root = renderEndScreen({ visible, hidden, year: 2026, canHide: () => true }, handlers());
+    const a = root.querySelector<HTMLAnchorElement>('.end-feedback a')!;
+    expect(root.querySelector('.end-feedback')!.textContent).toMatch(/Any feedback\?/);
+    expect(a.href).toBe('https://www.reddit.com/r/Yapped/');
+    expect(a.querySelector('.reddit-icon svg')).not.toBeNull();
+  });
 });

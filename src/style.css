@@ -974,6 +974,27 @@ body.busy .drop {
   padding-top: 8px;
 }
 
+.end-feedback {
+  margin: 8px 0 0;
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.end-feedback-link {
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+}
+
+/* The Reddit mark, before every r/Yapped link. Mint to match the site. */
+.reddit-icon {
+  display: inline-flex;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+  color: var(--mint);
+  font-size: 1.1em;
+}
+
 /* ---------- slide (designed at 1080×1920) ---------- */
 
 .slide {

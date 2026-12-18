@@ -2,3 +2,5 @@ node_modules
 dist
 *.json.local
 samples/
+result*.json
+ChatExport_*/

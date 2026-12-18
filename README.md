@@ -39,7 +39,15 @@ npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix)
 - **End screen:** thumbnails, unhide, save all, "Watch the Roast/Sayang version" (the flipped
   decks travel in the same link), and "Watch on your phone" on laptops.
 
-Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links point at the live site.
+## Deploy (Vercel)
+
+- `vercel.json` sets the Vite build (`npm run build` → `dist`) and the CSP and other security
+  headers for every response. Add any new outside script or host to the CSP there.
+- `SITE_URL` in `src/config.ts` is the live address (slide footers and link previews use it).
+- Page analytics: turn on Web Analytics for the project in the Vercel dashboard (Analytics →
+  Enable). `src/analytics.ts` loads it from our own domain, never on story links (their `#` holds
+  names and stats), and strips the `#` from every URL it reports.
+- `node scripts/make-icons.mjs` redraws `public/og.png` and `public/apple-touch-icon.png`.
 
 ## Layout
 
@@ -62,5 +70,6 @@ Set `SITE_URL` in `src/config.ts` before deploying so slide footers and links po
 The code is MIT licensed (see [LICENSE](LICENSE)).
 
 The Yapped name, logo and mascot artwork (everything in `src/assets/mascots/`) are **not** covered
-by the MIT licence. They are © 2026 De Kai, all rights reserved. Forks should swap in their own
+by the MIT licence, and neither are the icons and preview image drawn from them (`public/favicon.svg`,
+`public/apple-touch-icon.png`, `public/og.png`). They are © 2026 De Kai, all rights reserved. Forks should swap in their own
 art and name. The promo video's music is not part of this repository.

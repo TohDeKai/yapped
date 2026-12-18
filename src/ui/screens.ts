@@ -175,7 +175,7 @@ const STEPS: [string, string, string][] = [
   ['Open your chat in ', 'Telegram Desktop', '.'],
   ['Click ⋮ at the top right, then ', 'Export chat history', '.'],
   ['Untick photos and videos. Set format to ', 'Machine-readable JSON', '.'],
-  ['Set the date range to start from ', '1 Jan 2025', ', so we can compare this year with last year.'],
+  ['Start the date range at ', '1 Jan 2025', ' to compare with last year.'],
   ['Open the export folder and drag ', 'result.json', ' in below.'],
 ];
 
@@ -192,7 +192,7 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
     el(
       'p',
       'hero-sub',
-      'See who yaps more, who replies slower and who laughs the loudest in your Telegram chat this year. Ten slides, ready for your Story.',
+      'See who yaps more, replies slower and laughs loudest in your Telegram chat this year, as slides ready for your Story.',
     ),
     el('div', 'mascot-row', ...(['durian', 'owl', 'tick', 'gremlin', 'sloth'] as const).map((m) => mascotEl(m, 'mini-mascot'))),
     privacyLine(
@@ -434,9 +434,9 @@ export function renderHandoff(o: HandoffOptions): HTMLElement {
           el(
             'p',
             '',
-            'Your stats live inside the link itself. Nothing is uploaded or stored. ',
-            el('b', '', 'Keep the link to yourself'),
-            ': anyone who has it can see your story. Share the slides instead.',
+            'Your stats live in the link, nothing is uploaded. ',
+            el('b', '', 'Keep it to yourself'),
+            ': anyone with it can see your story.',
           ),
         ),
         el('div', 'row', button('Copy link', 'ghost big', o.onCopy), button('Watch here instead', 'link-btn', o.onWatchHere)),

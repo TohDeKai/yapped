@@ -1,10 +1,7 @@
 // Settings to fill in at deploy time.
 
-/** Shown on every slide footer ("Make yours → …"). Set once the Cloudflare Pages URL is known. */
-export const SITE_URL = '';
-
-/** Cloudflare Web Analytics token (page views only, cookieless). Empty = no analytics. */
-export const CF_ANALYTICS_TOKEN = '';
+/** The live site, shown on slide footers and in link previews (index.html). */
+export const SITE_URL = 'https://yapped2026.lol/';
 
 /** The year every story wraps. Hard-coded for the 2026 launch. */
 export const WRAP_YEAR = 2026;

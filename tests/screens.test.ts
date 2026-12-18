@@ -21,7 +21,7 @@ describe('handoff screen (laptop → phone)', () => {
   });
 
   it('warns that anyone with the link can see the story', () => {
-    expect(renderHandoff(opts()).textContent).toMatch(/Keep the link to yourself/);
+    expect(renderHandoff(opts()).textContent).toMatch(/Keep it to yourself: anyone with it can see your story/);
   });
 
   it('copies the link or plays the story here', () => {

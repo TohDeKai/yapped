@@ -13,6 +13,9 @@ export const H = 1920;
 
 export { el, mascotEl } from './dom';
 
+/** "https://yapped2026.lol/" → "yapped2026.lol", for slides people read off a phone. */
+export const bareDomain = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
 function bigSize(text: string): number {
   const n = [...text].length;
   if (n <= 4) return 300;
@@ -201,7 +204,7 @@ export function renderSlide(s: Slide, _index: number, year: number): HTMLElement
       'footer',
       el('span', 'wordmark', 'yapped', el('span', 'dot', '.')),
       el('span', 'tag', `#Yapped${year}`),
-      el('span', 'cta', SITE_URL ? `Make yours → ${SITE_URL}` : 'Make yours ↗'),
+      el('span', 'cta', SITE_URL ? bareDomain(SITE_URL) : 'Make yours ↗'),
     ),
   );
   root.style.width = `${W}px`;

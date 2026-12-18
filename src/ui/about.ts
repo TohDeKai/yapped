@@ -79,11 +79,11 @@ function galleryEl(): HTMLElement {
 
 export function renderAbout(): HTMLElement {
   const facts: [string, string][] = [
-    ['No uploads.', 'Your result.json is read by your own browser. It never goes to a server, because there isn’t one.'],
-    ['Nothing is saved.', 'No accounts, no database, no cookies. Close the tab and your chat is gone from here.'],
+    ['No uploads.', 'Your own browser reads result.json. We have no server to send it to.'],
+    ['Nothing is saved.', 'No accounts, no database, no cookies. Close the tab and it’s gone. We only count page views.'],
     [
       'Links keep your secrets.',
-      'A story link carries the finished slides inside the link itself, after the #. Browsers never send that part to anyone. Your messages never go in it.',
+      'A story link carries the finished slides after the #, which browsers don’t send to servers. Your messages never go in it.',
     ],
   ];
   const intro = el(

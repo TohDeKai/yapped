@@ -1134,7 +1134,6 @@ body.busy .drop {
   color: var(--cloud);
 }
 
-.tag,
 .cta {
   font-size: 36px;
   font-weight: 700;

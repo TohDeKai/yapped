@@ -27,7 +27,7 @@ export const HELP: HelpItem[] = [
     mascot: 'ghost',
     clip: {
       name: 'telegram-desktop',
-      alt: 'No export option? Mac App Store: crossed out, no Export chat history. desktop.telegram.org: ticked, has Export chat history.',
+      alt: 'No JSON option? Mac App Store: crossed out, exports HTML only. desktop.telegram.org: ticked, Telegram Desktop, exports JSON. The Mac App Store app only exports HTML. Get Telegram Desktop instead.',
     },
     a: [
       [

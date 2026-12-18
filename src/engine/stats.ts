@@ -6,7 +6,7 @@
 import type { Chat, Msg } from './parse';
 import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words, wordRows } from './text';
 
-import { type DayDots, dayDots, spreadLayouts } from './layouts';
+import { type DayDots, dayDots, orderVersus, spreadLayouts } from './layouts';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot, type Theme } from './mascots';
 import { type Closeness, MIN_PREV, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
 import { QUIET_MIN_SCORE, isQuiet, starterPack, warmUp } from './quiet';
@@ -1679,7 +1679,7 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_S
     rest,
     lead,
   );
-  return { mode, slides: spreadThemes(spreadLayouts(slides, pinned)), pool };
+  return { mode, slides: spreadThemes(spreadLayouts(slides.map(orderVersus), pinned)), pool: pool.map(orderVersus) };
 }
 
 /**

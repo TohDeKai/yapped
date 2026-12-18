@@ -55,6 +55,18 @@ export function layoutOf(s: Pick<Slide, 'id' | 'bars' | 'days' | 'big' | 'lists'
 }
 
 /**
+ * Versus slides put one person on top: the one the headline is about (the
+ * faster replier, the later one, the bigger yapper), else the bigger number.
+ * Done here, not when drawing, so story links keep the same order.
+ */
+export function orderVersus<T extends Pick<Slide, 'id' | 'bars' | 'days' | 'big' | 'lists' | 'who'>>(s: T): T {
+  if (layoutOf(s) !== 'versus') return s;
+  const [a, b] = s.bars!;
+  const flip = s.who === a.label ? false : s.who === b.label ? true : b.value > a.value;
+  return flip ? { ...s, bars: [b, a] } : s;
+}
+
+/**
  * Reorders the free stories so no layout shows twice in a row. Slides where
  * `pinned` says so (fixed and opening stories) keep their place. Among the
  * stories that don't clash, the layout with the most stories left goes first,

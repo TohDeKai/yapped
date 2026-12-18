@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { rickAndMorty, smithFamily } from '../src/about/demo-chats';
 import { pickGroupSlides } from '../src/engine/group';
-import { LAYOUT_BY_ID, dayDots, daysOn, layoutOf, spreadLayouts, validDayDots } from '../src/engine/layouts';
+import { LAYOUT_BY_ID, dayDots, daysOn, layoutOf, orderVersus, spreadLayouts, validDayDots } from '../src/engine/layouts';
 import { parseExport, parseGroupExport } from '../src/engine/parse';
 import { pickSlides, pinned, type Slide } from '../src/engine/stats';
 import { decodeStory, encodeStory } from '../src/share-link';
@@ -103,6 +103,28 @@ describe('day dots', () => {
     expect(streak.days).toBeDefined();
     const back = await decodeStory(await encodeStory({ year: 2026, slides: deck }));
     expect(back!.slides.find((s) => s.id === 'streak')!.days).toEqual(streak.days);
+  });
+});
+
+describe('orderVersus', () => {
+  it('puts the person the headline is about on top, even with the smaller number', () => {
+    expect(orderVersus(slide({ id: 'reply-speed', bars: duel, who: 'Kai' })).bars![0].label).toBe('Kai');
+    expect(orderVersus(slide({ id: 'reaching', bars: duel, who: 'Sam' })).bars![0].label).toBe('Sam');
+  });
+
+  it('puts the bigger number on top when the headline names nobody', () => {
+    expect(orderVersus(slide({ id: 'reply-speed', bars: duel })).bars![0].label).toBe('Sam');
+  });
+
+  it('leaves other layouts alone', () => {
+    expect(orderVersus(slide({ id: 'sorry', bars: duel })).bars![0].label).toBe('Kai');
+  });
+
+  it('keeps the order through a story link', async () => {
+    const deck = pickSlides(parseExport(rickAndMorty(), 2026), 'nice', 20).slides;
+    const back = await decodeStory(await encodeStory({ year: 2026, slides: deck }));
+    for (const s of deck.filter((x) => layoutOf(x) === 'versus'))
+      expect(back!.slides.find((x) => x.id === s.id)!.bars![0].label).toBe(s.bars![0].label);
   });
 });
 

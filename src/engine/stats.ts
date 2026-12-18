@@ -35,6 +35,8 @@ export interface Slide {
   kicker: string; // small line above the headline
   title: string; // the headline
   big?: string; // a giant number or emoji
+  /** The one person this story crowns: the finale's receipt names them instead of the number. */
+  who?: string;
   body?: string;
   bars?: Bar[];
   /** hours / months: one series, `highlight` marks a bar. trend: this year (`values`) over last year (`prev`), by month. */
@@ -351,7 +353,7 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
           ...picked
             .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
             .slice(0, RECEIPT_PICKS)
-            .map((s) => ({ text: s.kicker, count: s.big! })),
+            .map((s) => ({ text: s.kicker, count: s.who ?? s.big! })),
         ],
       },
     ],
@@ -371,7 +373,7 @@ function recap(ctx: Ctx, picked: Slide[]): SlideList {
       ...picked
         .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
         .slice(0, RECEIPT_PICKS)
-        .map((s) => ({ text: s.kicker, count: s.big! })),
+        .map((s) => ({ text: s.kicker, count: s.who ?? s.big! })),
     ],
   };
 }
@@ -460,6 +462,7 @@ const firstTexter: Candidate = (ctx) => {
   const share = pct(ctx.starts[top], a + b);
   return {
     id: 'first-texter',
+    who: share >= 60 ? ctx.name(top) : undefined,
     group: 'effort',
     fixed: false,
     score: 0.25 + imbalance(a, b) * 1.2,
@@ -490,6 +493,7 @@ const doubleTexter: Candidate = (ctx) => {
   if (best[top] < 4) return null;
   return {
     id: 'double-texter',
+    who: ctx.name(top),
     group: 'style',
     fixed: false,
     score: 0.2 + sat(best[top] - 3, 8) * 0.6 + imbalance(avg[0], avg[1]) * 0.6,
@@ -509,6 +513,7 @@ const replySpeed: Candidate = (ctx) => {
   const ratio = med[slow] / Math.max(med[fast], 1);
   return {
     id: 'reply-speed',
+    who: ratio >= 2 ? ctx.name(fast) : undefined,
     group: 'effort',
     fixed: false,
     score: 0.2 + sat(ratio - 1, 3) * 0.8,
@@ -533,6 +538,7 @@ const leftOnRead: Candidate = (ctx) => {
   if (!best || best.wait < 2 * HOUR) return null;
   return {
     id: 'left-on-read',
+    who: ctx.name(best.q.who),
     group: 'effort',
     fixed: false,
     score: 0.3 + sat(best.wait / HOUR, 24) * 0.6,
@@ -554,6 +560,7 @@ const essayist: Candidate = (ctx) => {
   const avg = [0, 1].map((w) => ctx.wordCount[w] / Math.max(ctx.count[w], 1)) as [number, number];
   return {
     id: 'essayist',
+    who: ctx.name(longest.who),
     group: 'style',
     fixed: false,
     score: 0.15 + sat(longest.n, 60) * 0.4 + imbalance(...avg) * 0.6,
@@ -574,6 +581,7 @@ const laughMeter: Candidate = (ctx) => {
   const rate = (n[0] + n[1]) / Math.max(ctx.text.length, 1);
   return {
     id: 'laugh-meter',
+    who: ctx.name(top),
     group: 'humour',
     fixed: false,
     score: 0.3 + sat(rate, 0.15) * 0.5 + imbalance(...n) * 0.3,
@@ -599,6 +607,7 @@ const dryTexter: Candidate = (ctx) => {
   const rate = c[top] / Math.max(ctx.count[top], 1);
   return {
     id: 'dry-texter',
+    who: ctx.name(top),
     group: 'humour',
     fixed: false,
     score: 0.2 + sat(rate, 0.08) * 0.5 + imbalance(...c) * 0.4,
@@ -645,6 +654,7 @@ const pottymouth: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'pottymouth',
+    who: ctx.name(top),
     group: 'humour',
     fixed: false,
     score: 0.25 + sat(c[0] + c[1], 60) * 0.4 + imbalance(...c) * 0.3,
@@ -678,6 +688,7 @@ const counter =
       score: 0.25 + sat(c[0] + c[1], min * 6) * 0.4 + imbalance(...c) * 0.4,
       kicker,
       big: fmt(big === 'top' ? c[top] : c[0] + c[1]),
+      who: big === 'top' ? ctx.name(top) : undefined,
       title,
       body,
       bars: duel(ctx, c),
@@ -886,6 +897,7 @@ const perfectionist: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'perfectionist',
+    who: ctx.name(top),
     group: 'style',
     fixed: false,
     score: 0.15 + imbalance(...c) * 0.6 + sat(c[0] + c[1], 50) * 0.2,
@@ -955,6 +967,7 @@ const capsLock: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'caps-lock',
+    who: ctx.name(top),
     group: 'style',
     fixed: false,
     score: 0.15 + imbalance(...c) * 0.5 + sat(c[0] + c[1], 40) * 0.3,
@@ -1073,6 +1086,7 @@ const replyThenNow: Candidate = (ctx) => {
   const year = ctx.chat.year;
   return {
     id: 'reply-then-now',
+    who: ctx.name(best.w),
     group: 'yoy',
     fixed: false,
     score: 0.3 + sat(ratio - 1, 3) * 0.6,
@@ -1097,6 +1111,7 @@ const whoDrifted: Candidate = (ctx) => {
   const year = ctx.chat.year;
   return {
     id: 'who-drifted',
+    who: ctx.name(w),
     group: 'yoy',
     fixed: false,
     score: 0.3 + sat(a - b, 20) * 0.6,
@@ -1149,6 +1164,7 @@ const simp: Candidate = (ctx) => {
   if (s < 0.6) return null;
   return {
     id: 'simp',
+    who: ctx.name(top),
     group: 'effort',
     fixed: false,
     score: 0.25 + sat(s - 0.5, 0.2) * 0.6,
@@ -1167,6 +1183,7 @@ const convoKiller: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'convo-killer',
+    who: ctx.name(top),
     group: 'effort',
     fixed: false,
     score: 0.2 + imbalance(...c) * 0.8,
@@ -1192,6 +1209,7 @@ const seenZoned: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'seen-zoned',
+    who: ctx.name(top),
     group: 'effort',
     fixed: false,
     score: 0.25 + sat(c[0] + c[1], 30) * 0.3 + imbalance(...c) * 0.4,
@@ -1245,6 +1263,7 @@ const oneSidedGoodnight: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'one-sided-gn',
+    who: ctx.name(top),
     group: 'affection',
     fixed: false,
     score: 0.25 + sat(c[0] + c[1], 20) * 0.3 + imbalance(...c) * 0.4,
@@ -1315,6 +1334,7 @@ const fakeGoodnight: Candidate = (ctx) => {
   const top = leader(c);
   return {
     id: 'fake-goodnight',
+    who: ctx.name(top),
     group: 'affection',
     fixed: false,
     score: 0.3 + sat(c[top], 20) * 0.5 + imbalance(...c) * 0.2,
@@ -1335,6 +1355,7 @@ const reaching: Candidate = (ctx) => {
   const slow = known.reduce((a, b) => (med[b] > med[a] ? b : a));
   return {
     id: 'reaching',
+    who: ctx.name(slow),
     group: 'humour',
     fixed: false,
     score: 0.35 + sat(med[slow] / 60, 30) * 0.5,
@@ -1376,6 +1397,7 @@ const threeAmEssay: Candidate = (ctx) => {
   if (!best || best.n < 25) return null;
   return {
     id: '3am-essay',
+    who: ctx.name(best.who),
     group: 'style',
     fixed: false,
     score: 0.3 + sat(best.n, 80) * 0.6,
@@ -1405,6 +1427,7 @@ const birthday: Candidate = (ctx) => {
   const midnight = b.at < 15;
   return {
     id: 'birthday',
+    who: ctx.name(top),
     group: 'affection',
     fixed: false,
     score: 0.3 + (midnight ? 0.45 : 0) + (other ? 0.1 : 0),
@@ -1429,6 +1452,7 @@ const meMeMe: Candidate = (ctx) => {
   if (ratio[top] < 2) return null;
   return {
     id: 'me-me-me',
+    who: ctx.name(top),
     group: 'style',
     fixed: false,
     score: 0.25 + sat(ratio[top] - 1, 3) * 0.6,
@@ -1446,6 +1470,7 @@ const necromancer: Candidate = (ctx) => {
   const top = leader(c as [number, number]);
   return {
     id: 'necromancer',
+    who: ctx.name(top),
     group: 'time',
     fixed: false,
     score: 0.3 + sat(c[top], 10) * 0.4 + sat(oldest[top] / 86400, 30) * 0.2,
@@ -1474,6 +1499,7 @@ const memeLord: Candidate = (ctx) => {
   const top = leader(laughs);
   return {
     id: 'meme-lord',
+    who: ctx.name(top),
     group: 'humour',
     fixed: false,
     score: 0.3 + sat(laughs[top], 20) * 0.4 + imbalance(...laughs) * 0.3,

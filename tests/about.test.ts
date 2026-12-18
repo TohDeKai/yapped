@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { gallery } from '../src/about/gallery';
 import { GROUP_TONE } from '../src/engine/group';
 import { TONE } from '../src/engine/stats';
+import { HOW } from '../src/about/how';
 import { renderAbout } from '../src/ui/about';
 import { renderLanding } from '../src/ui/screens';
 
@@ -30,6 +31,25 @@ describe('story gallery', () => {
     expect(duo.some((s) => s.includes('Rick'))).toBe(true);
     expect(duo.some((s) => s.includes('Morty'))).toBe(true);
     expect(gallery('group').some((c) => JSON.stringify(c.slide).includes('Jerry'))).toBe(true);
+  });
+
+  it('explains how every story is worked out, in a line or two', () => {
+    for (const kind of ['duo', 'group'] as const)
+      for (const id of ids(kind)) {
+        expect(HOW[id], id).toBeTruthy();
+        expect(HOW[id].split(' ').length, id).toBeLessThanOrEqual(25);
+      }
+  });
+
+  it('names the person, not a number, on receipt rows about one person', () => {
+    for (const kind of ['duo', 'group'] as const) {
+      const cards = gallery(kind).map((c) => c.slide);
+      const byKicker = new Map(cards.filter((s) => s.who).map((s) => [s.kicker, s.who]));
+      const rows = cards.filter((s) => s.id.endsWith('finale')).flatMap((s) => s.lists![0].items);
+      const named = rows.filter((r) => byKicker.has(r.text));
+      expect(named.length, kind).toBeGreaterThan(0);
+      for (const r of named) expect(r.count).toBe(byKicker.get(r.text));
+    }
   });
 
   it('labels each card with the decks it shows up in', () => {

@@ -39,9 +39,10 @@ npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix)
 - **End screen:** thumbnails, unhide, save all, "Watch the Roast/Sayang version" (the flipped
   decks travel in the same link), and "Watch on your phone" on laptops.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare)
 
-- Build command `npm run build`, output folder `dist`. `public/_headers` sets the CSP and other
+- Workers Builds: build command `npm run build`, deploy command `npx wrangler deploy`.
+  `wrangler.jsonc` serves `dist/` as static assets (no Worker code). `public/_headers` sets the CSP and other
   security headers; add any new outside script or host there too.
 - `SITE_URL` in `src/config.ts` is the live address (slide footers and link previews use it).
 - Page analytics: put the Cloudflare Web Analytics site token in `CF_ANALYTICS_TOKEN`. Leave

@@ -31,7 +31,11 @@ describe('renderSlide', () => {
     const text = renderSlide(base, 0, 2026).querySelector('.footer')!.textContent!;
     expect(text).toContain('yapped.');
     expect(text).toContain('#Yapped2026');
-    expect(text).toContain('Make yours');
+  });
+
+  it('points people at the site by its bare domain', () => {
+    const cta = renderSlide(base, 0, 2026).querySelector('.footer .cta')!.textContent!;
+    expect(cta).toBe('yapped2026.lol');
   });
 
   it('shows the slide mascot as an inline SVG', () => {

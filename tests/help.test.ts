@@ -16,9 +16,10 @@ describe('help page', () => {
     expect(t).toMatch(/phone/i);
   });
 
-  it('hedges the Mac App Store claim, which nobody has tested', () => {
+  it('says the Mac App Store app only exports HTML, and where to get Telegram Desktop', () => {
     const item = HELP.find((h) => h.id === 'help-no-export')!;
-    expect(JSON.stringify(item.a)).toMatch(/don’t seem to have it/);
+    expect(JSON.stringify(item.a)).toMatch(/Mac App Store app only exports HTML/);
+    expect(TELEGRAM_DESKTOP_URL).toBe('https://desktop.telegram.org/');
   });
 
   it('links to Telegram Desktop in a new tab, and to r/Yapped', () => {

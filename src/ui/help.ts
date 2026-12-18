@@ -18,24 +18,24 @@ export interface HelpItem {
   clip?: { name: string; alt: string };
 }
 
-export const TELEGRAM_DESKTOP_URL = 'https://web.telegram.org/a/get/';
+export const TELEGRAM_DESKTOP_URL = 'https://desktop.telegram.org/';
 
 export const HELP: HelpItem[] = [
   {
     id: 'help-no-export',
-    q: 'I can’t find “Export chat history”',
+    q: 'No “Export chat history”, or no JSON option',
     mascot: 'ghost',
     clip: {
       name: 'telegram-desktop',
       alt: 'No export option? Mac App Store: crossed out, no Export chat history. desktop.telegram.org: ticked, has Export chat history.',
     },
     a: [
-      ['Open the chat, click ', '⋮', ' at the top right, and it should be in that menu. Not there? You might have the wrong Telegram.'],
       [
-        'Some Telegram apps, like the Mac App Store one, don’t seem to have it. Get ',
-        'Telegram Desktop',
-        ' from web.telegram.org/a/get instead, and skip any Mac App Store link.',
+        'Open the chat, click ',
+        '⋮',
+        ' at the top right, and it should be in that menu. Not there? You probably have the wrong Telegram app.',
       ],
+      ['The Mac App Store app only exports HTML. Get ', 'Telegram Desktop', ' from desktop.telegram.org.'],
     ],
   },
   {
@@ -65,6 +65,7 @@ export const HELP: HelpItem[] = [
     a: [
       ['Set the format to ', 'Machine-readable JSON', ', not HTML. HTML gives you a folder of web pages that Yapped can’t read.'],
       ['Then drag in ', 'result.json', ' from the export folder, not the whole folder.'],
+      'No JSON option at all? You have the Mac App Store app. See the first question.',
     ],
   },
   {

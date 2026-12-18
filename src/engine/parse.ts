@@ -41,6 +41,14 @@ export interface Chat {
 
 export class ExportError extends Error {}
 
+/** Biggest export we try to read. Past this, JSON.parse can freeze or crash the tab. */
+export const MAX_EXPORT_MB = 200;
+
+export function checkExportSize(bytes: number) {
+  if (bytes > MAX_EXPORT_MB * 1024 * 1024)
+    throw new ExportError(`That file is over ${MAX_EXPORT_MB} MB, too big to read here. Export again starting from 1 Jan 2025.`);
+}
+
 type Raw = Record<string, any>;
 
 function textOf(raw: Raw): string {

@@ -229,7 +229,7 @@ describe('pottymouth', () => {
 
   it('counts swears, names the worst offender and shows the favourite word censored', () => {
     const s = pickSlides(chat(), 'roast').pool.find((x) => x.id === 'pottymouth')!;
-    expect(s.big).toBe('"f***"');
+    expect(s.big).toBe('“f***”');
     expect(s.title).toBe('Sam swore 6 times');
     expect(s.mascot).toBe('pottymouth');
     expect(JSON.stringify(s)).not.toContain('queue');

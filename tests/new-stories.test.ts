@@ -38,7 +38,7 @@ describe('new duo stories', () => {
     }
     const c = card(raw, 'reaching')!;
     expect(c.big).toBe('40 min');
-    expect(c.title).toBe('is how long "reaching" takes Sam');
+    expect(c.title).toBe('is how long “reaching” takes Sam');
     expect(c.bars!.map((b) => b.display)).toEqual(['5 min', '40 min']);
   });
 
@@ -88,7 +88,7 @@ describe('new duo stories', () => {
       raw.push(msg({ from: THEM, at: `${day(d)}T10:01:00`, text: 'how are you, did you eat? i hope your day was ok' }));
     }
     const c = card(raw, 'me-me-me')!;
-    expect(c.title).toBe('Kai says "I" way more than "you"');
+    expect(c.title).toBe('Kai says “I” way more than “you”');
     expect(c.big).toBe('4.0×');
   });
 

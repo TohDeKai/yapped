@@ -137,7 +137,7 @@ const PHRASES: Record<SignalKey, [string, string]> = {
   messages: ['more messages', 'fewer messages'],
   days: ['more days talking', 'fewer days talking'],
   replies: ['faster replies', 'slower replies'],
-  balance: ['more even effort', 'more one-sided'],
+  balance: ['more even effort', 'less even effort'],
   people: ['more people talking', 'fewer people talking'],
   night: ['more late-night yaps', 'fewer late-night yaps'],
 };

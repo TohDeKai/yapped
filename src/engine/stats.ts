@@ -4,11 +4,13 @@
 // the chosen mode: nice (Sayang), roast, or a mix of both.
 
 import type { Chat, Msg } from './parse';
-import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words } from './text';
+import { DRY_REPLIES, SINGLISH, STOPWORDS, emojisIn, isLaughOnly, laughsIn, swearsIn, censor, words, wordRows } from './text';
 
 import { type DayDots, dayDots, spreadLayouts } from './layouts';
 import { MASCOT_THEME, SLIDE_MASCOT, type Mascot, type Theme } from './mascots';
 import { type Closeness, MIN_PREV, STEADY, STRONG, type Verdict, changeRows, closeness, verdictOf } from './closeness';
+import { QUIET_MIN_SCORE, isQuiet, starterPack, warmUp } from './quiet';
+
 export type { Mascot, Theme };
 
 export interface Bar {
@@ -210,12 +212,16 @@ function countWhere(ctx: Ctx, pred: (m: Msg) => boolean): [number, number] {
 
 // ---------- the 5 fixed slides ----------
 
+function pagesOf(words: number): string {
+  const pages = Math.max(1, Math.round(words / 250));
+  return `About ${pages} ${pages === 1 ? 'page' : 'pages'} of pure yap.`;
+}
+
 function intro(ctx: Ctx): Draft {
   const total = ctx.count[0] + ctx.count[1];
   const w = ctx.wordCount[0] + ctx.wordCount[1];
   const novels = w / 90000;
-  const size =
-    novels >= 1 ? `About ${novels.toFixed(1)} novels of pure yap.` : `About ${Math.max(1, Math.round(w / 250))} pages of pure yap.`;
+  const size = novels >= 1 ? `About ${novels.toFixed(1)} novels of pure yap.` : pagesOf(w);
   return {
     id: 'intro',
     group: 'fixed',
@@ -283,11 +289,9 @@ export function clock(ctx: Pick<Ctx, 'hours'>, kicker = 'When you two text'): Dr
 
 function vocab(ctx: Ctx): Draft {
   const lists = [0, 1].map((w) => {
-    const items = topOf(new Map([...ctx.wordsBy[w]].filter(([k]) => k.length > 1 && !STOPWORDS.has(k) && !/^\d+$/.test(k))), 3).map(
-      ([text, n]) => ({ text, count: `${fmt(n)}×` }),
-    );
+    const top = topOf(new Map([...ctx.wordsBy[w]].filter(([k]) => k.length > 1 && !STOPWORDS.has(k) && !/^\d+$/.test(k))), 3);
     const [em] = topOf(ctx.emojiBy[w], 1);
-    return { who: ctx.name(w), items, ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}) };
+    return { who: ctx.name(w), ...wordRows(top, fmt), ...(em ? { emoji: { text: em[0], count: `${fmt(em[1])}×` } } : {}) };
   });
   return {
     id: 'vocab',
@@ -323,10 +327,11 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
     { name: 'The Speedrunners', line: 'Replies so fast it should be illegal.', score: Number.isNaN(reply) ? 0 : sat(90 / reply, 1) },
     { name: 'The Podcast & The Listener', line: 'One talks, one listens. It works.', score: imbalance(...ctx.count) * 2.2 },
     { name: 'The Sticker Gremlins', line: 'Words are optional.', score: stickers * 6 },
-    { name: 'The Logistics Department', line: '"Where are you?" "Reaching." Repeat 300 times.', score: logistics * 6 },
+    { name: 'The Logistics Department', line: '“Where are you?” “Reaching.” Repeat 300 times.', score: logistics * 6 },
   ];
   const best = types.sort((a, b) => b.score - a.score)[0];
   const duo = best.score > 0.3 ? best : { name: 'The Chaotic Neutrals', line: 'Impossible to categorise. Just like your chat.', score: 0 };
+  const quiet = isQuiet(ctx) ? starterPack(ctx.chat.year, false) : undefined;
 
   return {
     id: 'finale',
@@ -334,8 +339,8 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
     fixed: true,
     score: 1,
     kicker: `${ctx.A} × ${ctx.B} · ${ctx.chat.year}`,
-    title: duo.name,
-    body: duo.line,
+    title: quiet?.title ?? duo.name,
+    body: quiet?.body ?? duo.line,
     lists: [
       {
         who: 'Your year',
@@ -344,7 +349,7 @@ function duoFinale(ctx: Ctx, picked: Slide[]): Draft {
           { text: 'messages', count: fmt(total) },
           { text: 'days talking', count: fmt(ctx.days.size) },
           ...picked
-            .filter((s) => !s.fixed && s.big)
+            .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
             .slice(0, RECEIPT_PICKS)
             .map((s) => ({ text: s.kicker, count: s.big! })),
         ],
@@ -364,7 +369,7 @@ function recap(ctx: Ctx, picked: Slide[]): SlideList {
       { text: 'messages', count: fmt(ctx.msgs.length) },
       { text: 'days talking', count: fmt(ctx.days.size) },
       ...picked
-        .filter((s) => !s.fixed && s.big)
+        .filter((s) => !s.fixed && s.big && s.group !== 'warm-up') // its days are already on the receipt
         .slice(0, RECEIPT_PICKS)
         .map((s) => ({ text: s.kicker, count: s.big! })),
     ],
@@ -402,7 +407,7 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     },
     {
       name: 'Dry spell',
-      line: 'So many "ok"s. Prescription: use more than two letters.',
+      line: 'So many “ok”s. Prescription: use more than two letters.',
       score: dry * 8 + (Number.isNaN(reply) ? 0 : sat(reply / HOUR, 2) * 0.5),
     },
     {
@@ -414,7 +419,7 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     { name: 'Chronically online', line: `${fmt(perDay)} messages a day. Prescription: log off and touch grass.`, score: sat(perDay, 150) },
     {
       name: 'Glorified calendar',
-      line: 'All "where are you". Prescription: talk about anything else.',
+      line: 'All “where are you”. Prescription: talk about anything else.',
       score: logistics * 5,
     },
   ];
@@ -423,14 +428,15 @@ function roastFinale(ctx: Ctx, picked: Slide[]): Draft {
     best.score > 0.3
       ? best
       : { name: 'Annoyingly healthy', line: 'We looked hard. Nothing to roast. Prescription: none, sadly.', score: 0 };
+  const quiet = isQuiet(ctx) ? starterPack(ctx.chat.year, true) : undefined;
   return {
     id: 'finale',
     group: 'fixed',
     fixed: true,
     score: 1,
     kicker: `${ctx.A} × ${ctx.B} · ${ctx.chat.year}`,
-    title: `Diagnosis: ${dx.name}`,
-    body: dx.line,
+    title: quiet?.title ?? `Diagnosis: ${dx.name}`,
+    body: quiet?.body ?? dx.line,
     lists: [recap(ctx, picked)],
   };
 }
@@ -551,10 +557,10 @@ const essayist: Candidate = (ctx) => {
     group: 'style',
     fixed: false,
     score: 0.15 + sat(longest.n, 60) * 0.4 + imbalance(...avg) * 0.6,
-    kicker: 'The essay of the year',
+    kicker: 'Essay of the year',
     big: `${fmt(longest.n)} words`,
     title: `${ctx.name(longest.who)} sent the longest message of the year`,
-    body: ctx.roast ? 'In a chat app. Ever heard of a voice note?' : 'Some things deserve more than "ok".',
+    body: ctx.roast ? 'In a chat app. Ever heard of a voice note?' : 'Some things deserve more than “ok”.',
     bars: duel(ctx, avg, (n) => `${n.toFixed(1)} words/msg`),
   };
 };
@@ -598,7 +604,7 @@ const dryTexter: Candidate = (ctx) => {
     score: 0.2 + sat(rate, 0.08) * 0.5 + imbalance(...c) * 0.4,
     kicker: 'Dry texter award',
     big: fmt(c[top]),
-    title: `times ${ctx.name(top)} just said "ok"`,
+    title: `times ${ctx.name(top)} just said “ok”`,
     body: `That's ${pct(c[top], ctx.count[top])}% of everything ${ctx.name(top)} sent. Riveting stuff.`,
     bars: duel(ctx, c),
   };
@@ -619,8 +625,8 @@ const singlish: Candidate = (ctx) => {
     fixed: false,
     score: 0.25 + sat((c[0] + c[1]) / Math.max(ctx.text.length, 1), 0.1) * 0.6,
     kicker: 'Singlish meter',
-    big: `"${fav}"`,
-    title: `You said "${fav}" ${times(favN)}`,
+    big: `“${fav}”`,
+    title: `You said “${fav}” ${times(favN)}`,
     body: `${ctx.name(top)} out-lah'd ${ctx.name(1 - top)}.`,
     bars: duel(ctx, c),
   };
@@ -643,9 +649,9 @@ const pottymouth: Candidate = (ctx) => {
     fixed: false,
     score: 0.25 + sat(c[0] + c[1], 60) * 0.4 + imbalance(...c) * 0.3,
     kicker: 'Pottymouth',
-    big: `"${censor(word)}"`,
+    big: `“${censor(word)}”`,
     title: `${ctx.name(top)} swore ${times(c[top])}`,
-    body: `"${censor(word)}" alone: ${times(favN)}. ` + (ctx.roast ? 'Your mothers would be proud.' : 'Colourful, lah.'),
+    body: `“${censor(word)}” alone: ${times(favN)}. ` + (ctx.roast ? 'Your mothers would be proud.' : 'Colourful, lah.'),
     bars: duel(ctx, c),
   };
 };
@@ -679,7 +685,7 @@ const counter =
   };
 
 const loveCounter = counter('love', 'affection', LOVE, 4, 'Love counter', (ctx, c, top) => [
-  '"love you"s and "miss you"s',
+  '“love you”s and “miss you”s',
   imbalance(...c) > 0.25 ? `${ctx.name(top)} says it more. ${ctx.name(1 - top)}, your move.` : 'Evenly matched. Gross. Cute. Gross.',
 ]);
 const sorryCounter = counter(
@@ -710,7 +716,7 @@ const goodnight = counter('goodnight', 'affection', GOODNIGHT, 5, 'Goodnights', 
   ];
 });
 const logistics = counter('logistics', 'humour', LOGISTICS, 15, 'Logistics department', (ctx, _c, top) => [
-  '"where are you"s and "otw"s',
+  '“where are you”s and “otw”s',
   ctx.roast ? `${ctx.name(top)} only texts when they need something.` : `${ctx.name(top)} is this friendship's project manager.`,
 ]);
 
@@ -785,7 +791,7 @@ const chaosDay: Candidate = (ctx) => {
     kicker: 'Most chaotic day',
     big: fmtDay(day),
     title: `${fmt(n)} messages in one day`,
-    body: `That's ${(n / avg).toFixed(1)}× your usual. ${clue ? `Clue: you kept saying "${clue}".` : 'What happened?'}`,
+    body: `That's ${(n / avg).toFixed(1)}× your usual. ${clue ? `Clue: you kept saying “${clue}”.` : 'What happened?'}`,
   };
 };
 
@@ -1334,7 +1340,7 @@ const reaching: Candidate = (ctx) => {
     score: 0.35 + sat(med[slow] / 60, 30) * 0.5,
     kicker: 'Reaching',
     big: fmtDuration(med[slow]),
-    title: `is how long "reaching" takes ${ctx.name(slow)}`,
+    title: `is how long “reaching” takes ${ctx.name(slow)}`,
     body: ctx.roast ? "Singapore's favourite lie." : 'Worth the wait, probably.',
     ...(known.length === 2 ? { bars: duel(ctx, med as [number, number], fmtDuration) } : {}),
   };
@@ -1428,7 +1434,7 @@ const meMeMe: Candidate = (ctx) => {
     score: 0.25 + sat(ratio[top] - 1, 3) * 0.6,
     kicker: 'Me, me, me',
     big: `${ratio[top].toFixed(1)}×`,
-    title: `${ctx.name(top)} says "I" way more than "you"`,
+    title: `${ctx.name(top)} says “I” way more than “you”`,
     body: 'Main character energy.',
     bars: duel(ctx, ratio, (x) => `${x.toFixed(1)}×`),
   };
@@ -1481,6 +1487,7 @@ const memeLord: Candidate = (ctx) => {
 
 /** Which modes each story fits. */
 export const TONE: Record<string, Tone> = {
+  'warm-up': 'both',
   yoy: 'both',
   'what-changed': 'both',
   'reply-then-now': 'roast',
@@ -1606,7 +1613,7 @@ export function layout<T>(fixed: { intro: T; yapper: T; clock: T; vocab: T; fina
 }
 
 /** Stories that open the deck, right after the intro, in this order. */
-export const LEAD = ['yoy', 'what-changed', 'g-yoy', 'g-what-changed'];
+export const LEAD = ['warm-up', 'g-warm-up', 'yoy', 'what-changed', 'g-yoy', 'g-what-changed'];
 
 /** Slides that never move when layouts are spread out: the fixed ones and the opening stories. */
 export const pinned = (s: Pick<Slide, 'id' | 'fixed'>) => s.fixed || LEAD.includes(s.id);
@@ -1626,12 +1633,13 @@ export function splitLead<T extends { id: string }>(v: T[]): { lead: T[]; rest: 
 export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_STORIES - FIXED_STORIES): Wrapped {
   const ctx = buildCtx(chat, mode);
   const fits = (t: Tone) => mode === 'mix' || t === 'both' || t === mode;
-  const pool = CANDIDATES.map((c) => c(ctx))
-    .filter((d): d is Draft => d !== null && fits(TONE[d.id]))
+  const quiet = isQuiet(ctx);
+  const drafts = CANDIDATES.map((c) => c(ctx)).filter((d): d is Draft => d !== null && fits(TONE[d.id]));
+  const pool = (quiet ? quietPool(drafts, warmUp('warm-up', ctx.days.size, ctx.chat.year, ctx.roast)) : drafts)
     .map((d) => dress(ctx, { ...d, score: Math.min(1, Math.max(0, d.score)) }))
     .sort((a, b) => b.score - a.score);
 
-  const v = choose(pool, mode, ['yoy', 'what-changed'], variable);
+  const v = choose(pool, mode, ['warm-up', 'yoy', 'what-changed'], variable);
   const { lead, rest } = splitLead(v);
   const finale = mode === 'nice' ? duoFinale : roastFinale;
   const slides = layout(
@@ -1646,6 +1654,16 @@ export function pickSlides(chat: Chat, mode: Mode = 'nice', variable = DEFAULT_S
     lead,
   );
   return { mode, slides: spreadThemes(spreadLayouts(slides, pinned)), pool };
+}
+
+/**
+ * A quiet chat's pool: the warm-up story in place of "new friend unlocked",
+ * and only stories strong enough to stand on a few hundred messages.
+ */
+export function quietPool<D extends { id: string; score: number; big?: string }>(drafts: D[], warm: D): D[] {
+  const newFriend = (d: D) => (d.id === 'yoy' || d.id === 'g-yoy') && d.big === 'NEW';
+  const lead = (d: D) => LEAD.includes(d.id);
+  return [warm, ...drafts.filter((d) => !newFriend(d) && (lead(d) || d.score >= QUIET_MIN_SCORE))];
 }
 
 /**

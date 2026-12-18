@@ -118,4 +118,20 @@ describe('what changed', () => {
     const c = closeness(chat(2026), chat(2025, { every: 2 }), 2)!;
     expect(changeRows(c).map((r) => r.text)).toEqual(['fewer messages', 'fewer days talking']);
   });
+
+  it('never pairs a down arrow with "more" (no "↓ 19% more one-sided")', () => {
+    const c = {
+      score: -0.2,
+      signals: (['messages', 'days', 'replies', 'balance', 'people', 'night'] as const).map((key) => ({
+        key,
+        before: 1,
+        after: 1,
+        change: -0.2,
+      })),
+    };
+    for (const r of changeRows(c as Parameters<typeof changeRows>[0], 9)) {
+      expect(r.count.startsWith('↓')).toBe(true);
+      expect(r.text).not.toMatch(/^(more|faster)\b/);
+    }
+  });
 });

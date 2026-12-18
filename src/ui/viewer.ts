@@ -14,7 +14,8 @@ export interface ViewerOptions {
   endExtras?: (visible: Slide[]) => HTMLElement[];
 }
 
-export function startViewer(root: HTMLElement, all: Slide[], year: number, onRestart: () => void, opts: ViewerOptions = {}) {
+/** Starts the player. Returns a function that stops it (animation loop and window listeners). */
+export function startViewer(root: HTMLElement, all: Slide[], year: number, onRestart: () => void, opts: ViewerOptions = {}): () => void {
   const story = new Story(all);
   let elapsed = 0;
   let paused = false;
@@ -93,8 +94,7 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
             render();
           },
           onNewChat: () => {
-            cancelAnimationFrame(raf);
-            ac.abort();
+            stop();
             onRestart();
           },
           extra: opts.endExtras?.(story.visible),
@@ -183,4 +183,10 @@ export function startViewer(root: HTMLElement, all: Slide[], year: number, onRes
   window.addEventListener('resize', fit, { signal: ac.signal });
   render();
   raf = requestAnimationFrame(tick);
+
+  function stop() {
+    cancelAnimationFrame(raf);
+    ac.abort();
+  }
+  return stop;
 }

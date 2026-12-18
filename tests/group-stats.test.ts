@@ -180,7 +180,7 @@ describe('group pottymouth', () => {
     );
     const g = parseGroupExport(groupOf([...groupYear(), ...extra]), 2026);
     const s = pool(g, 'roast').get('g-pottymouth')!;
-    expect(s.big).toBe('"k**"');
+    expect(s.big).toBe('“k**”');
     expect(s.title).toBe('Ben swore 12 times');
   });
 });

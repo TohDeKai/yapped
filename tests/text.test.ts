@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { censor, editDistance, emojisIn, isLaughOnly, laughsIn, looksSensitive, swearsIn, words } from '../src/engine/text';
+import { censor, editDistance, emojisIn, isLaughOnly, laughsIn, looksSensitive, swearsIn, wordRows, words } from '../src/engine/text';
 
 describe('laughs', () => {
   it.each(['HAHA', 'HAHAHS', 'GAHAHAHA', 'HAHAH', 'hahaha', 'hehe', 'LOL', 'lmaooo'])('counts %s as a laugh', (t) => {
@@ -64,5 +64,21 @@ describe('swears', () => {
   it('censors all but the first letter', () => {
     expect(censor('fuck')).toBe('f***');
     expect(censor('knn')).toBe('k**');
+  });
+});
+
+describe('wordRows (top words)', () => {
+  const fmt = (n: number) => String(n);
+  it('stars out swears the way Pottymouth does', () => {
+    expect(
+      wordRows(
+        [
+          ['damn', 9],
+          ['shit', 5],
+          ['lah', 4],
+        ],
+        fmt,
+      ).items.map((r) => r.text),
+    ).toEqual(['d***', 's***', 'lah']);
   });
 });

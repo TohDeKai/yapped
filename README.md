@@ -32,6 +32,10 @@ npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix)
   The stats travel inside the link's `#` fragment, which browsers never send to a server.
 - **Phone, from the QR:** the story opens straight away, ready to share to Instagram.
 - **Phone, from scratch:** "Exporting needs a laptop" with a Send me the link button.
+- **Quiet chats** (under 500 messages this year, no last year to compare): a "Warm-up year"
+  story after the intro, only stories scoring 0.4+, and the Starter Pack finale (`src/engine/quiet.ts`).
+- **Back button:** every step after the landing page has a history entry (`src/nav.ts`), so Back
+  goes to the step before instead of leaving the site and losing the chat.
 - **End screen:** thumbnails, unhide, save all, "Watch the Roast/Sayang version" (the flipped
   decks travel in the same link), and "Watch on your phone" on laptops.
 

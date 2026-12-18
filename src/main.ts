@@ -14,6 +14,7 @@ import { el } from './ui/slide';
 import { MODE_INFO, renderHandoff, renderLanding, renderMemberPicker, renderModePicker } from './ui/screens';
 import { startViewer } from './ui/viewer';
 import { renderAbout } from './ui/about';
+import { renderHelp } from './ui/help';
 import { createNav } from './nav';
 
 const app = document.getElementById('app')!;
@@ -212,8 +213,16 @@ function about() {
   });
 }
 
+function help() {
+  nav.home(() => {
+    app.replaceChildren(renderHelp());
+    window.scrollTo(0, 0);
+  });
+}
+
 async function route() {
   if (location.hash === '#about') return about();
+  if (location.hash === '#help') return help();
   if (location.hash.startsWith('#s=')) {
     const shared = await decodeStory(location.hash);
     if (shared) return watch(shared, undefined, true);

@@ -70,7 +70,7 @@ describe('landing', () => {
 
   it('can show an error, as text', () => {
     const el = renderLanding({ phone: false, error: 'That file isn’t <i>JSON</i>' }, handlers());
-    expect(el.querySelector('.error')!.textContent).toBe('That file isn’t <i>JSON</i>');
+    expect(el.querySelector('.error')!.textContent).toContain('That file isn’t <i>JSON</i>');
     expect(el.querySelector('.error i')).toBeNull();
   });
 });

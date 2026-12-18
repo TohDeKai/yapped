@@ -6,19 +6,20 @@ import { renderLanding } from '../src/ui/screens';
 const text = () => renderHelp().textContent ?? '';
 
 describe('help page', () => {
-  it('covers the three export traps and the phone question', () => {
+  it('covers the export traps and the phone question', () => {
     const t = text();
-    expect(t).toContain('Machine-readable JSON');
-    expect(t).toContain('not HTML');
+    expect(t).toContain('JSON and HTML both work');
+    expect(t).toContain('export folder');
     expect(t).toMatch(/untick photos, videos/i);
     expect(t).toContain('1 Jan 2025');
     expect(t).toContain('Mac App Store');
     expect(t).toMatch(/phone/i);
   });
 
-  it('says the Mac App Store app only exports HTML, and where to get Telegram Desktop', () => {
-    const item = HELP.find((h) => h.id === 'help-no-export')!;
-    expect(JSON.stringify(item.a)).toMatch(/Mac App Store app only exports HTML/);
+  it('tells Mac App Store users to turn off encryption, then delete the folder', () => {
+    const item = JSON.stringify(HELP.find((h) => h.id === 'help-mac')!.a);
+    expect(item).toMatch(/Encrypt Export/);
+    expect(item).toMatch(/delete the folder/);
     expect(TELEGRAM_DESKTOP_URL).toBe('https://desktop.telegram.org/');
   });
 
@@ -46,9 +47,13 @@ describe('help page', () => {
 });
 
 describe('help loops', () => {
-  it('shows the three video loops, muted and looping, with a still as the poster and alt text', () => {
+  it('shows the video loops, muted and looping, with a still as the poster and alt text', () => {
     const vids = [...renderHelp().querySelectorAll('video')] as HTMLVideoElement[];
-    expect(vids.map((v) => v.getAttribute('src'))).toEqual(['/help/telegram-desktop.mp4', '/help/slow-export.mp4', '/help/pick-json.mp4']);
+    expect(vids.map((v) => v.getAttribute('src'))).toEqual(['/help/mac-unencrypted.mp4', '/help/slow-export.mp4']);
+    expect(vids.map((v) => [v.width, v.height])).toEqual([
+      [600, 1106],
+      [600, 711],
+    ]);
     for (const v of vids) {
       expect(v.muted && v.loop && v.autoplay && v.playsInline).toBe(true);
       expect(v.getAttribute('poster')).toMatch(/\.png$/);
@@ -62,7 +67,7 @@ describe('help loops', () => {
     try {
       const page = renderHelp();
       expect(page.querySelector('video')).toBeNull();
-      expect([...page.querySelectorAll('img.help-clip')].map((i) => (i as HTMLImageElement).alt.length > 20)).toEqual([true, true, true]);
+      expect([...page.querySelectorAll('img.help-clip')].map((i) => (i as HTMLImageElement).alt.length > 20)).toEqual([true, true]);
     } finally {
       window.matchMedia = was;
     }

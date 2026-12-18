@@ -15,27 +15,49 @@ export interface HelpItem {
   a: (string | string[])[];
   mascot: Mascot;
   /** A 5-second loop that shows the fix, from public/help/: <name>.mp4 plus <name>.png, its last frame. */
-  clip?: { name: string; alt: string };
+  clip?: Clip;
+}
+
+/** A 5-second loop, 600 px wide. Most are 711 px tall; the Mac one is taller. */
+interface Clip {
+  name: string;
+  alt: string;
+  height?: number;
 }
 
 export const TELEGRAM_DESKTOP_URL = 'https://desktop.telegram.org/';
 
 export const HELP: HelpItem[] = [
   {
-    id: 'help-no-export',
-    q: 'No “Export chat history”, or no JSON option',
-    mascot: 'ghost',
+    id: 'help-mac',
+    q: 'Using the Mac App Store Telegram app?',
+    mascot: 'tick',
     clip: {
-      name: 'telegram-desktop',
-      alt: 'No JSON option? Mac App Store: crossed out, exports HTML only. desktop.telegram.org: ticked, Telegram Desktop, exports JSON. The Mac App Store app only exports HTML. Get Telegram Desktop instead.',
+      name: 'mac-unencrypted',
+      height: 1106,
+      alt: 'Mac App Store? In the Export Chat window, Media and Encrypt Export get turned off and From is set to 1 Jan 2025. Turn off Media and Encrypt Export. Start from 1 Jan 2025.',
     },
     a: [
+      ['That works too. In the Export Chat window, turn off ', 'Media', ' and ', 'Encrypt Export', ', and set From to ', '1 Jan 2025', '.'],
+      ['Then drag the whole ', 'export folder', ' into Yapped.'],
       [
-        'Open the chat, click ',
-        '⋮',
-        ' at the top right, and it should be in that menu. Not there? You probably have the wrong Telegram app.',
+        'Without encryption, the export is a normal folder that anyone using your Mac can open. Once your story is made, ',
+        'delete the folder',
+        '.',
       ],
-      ['The Mac App Store app only exports HTML. Get ', 'Telegram Desktop', ' from desktop.telegram.org.'],
+    ],
+  },
+  {
+    id: 'help-no-export',
+    q: 'Can’t find “Export chat history”',
+    mascot: 'ghost',
+    a: [
+      ['Open the chat, click ', '⋮', ' at the top right, and it should be in that menu.'],
+      [
+        'Not there? Telegram on the web and on phones can’t export. Use ',
+        'Telegram Desktop',
+        ' from desktop.telegram.org, or the Mac App Store app.',
+      ],
     ],
   },
   {
@@ -55,17 +77,23 @@ export const HELP: HelpItem[] = [
     ],
   },
   {
-    id: 'help-json',
+    id: 'help-invalid',
     q: 'Yapped says my file isn’t valid',
     mascot: 'chilli',
-    clip: {
-      name: 'pick-json',
-      alt: 'Got HTML files? In the chat export settings, Format switches from HTML to Machine-readable JSON.',
-    },
     a: [
-      ['Set the format to ', 'Machine-readable JSON', ', not HTML. HTML gives you a folder of web pages that Yapped can’t read.'],
-      ['Then drag in ', 'result.json', ' from the export folder, not the whole folder.'],
-      'No JSON option at all? You have the Mac App Store app. See the first question.',
+      [
+        'Drag in the whole ',
+        'export folder',
+        ', or every messages file in it (messages.html, messages2.html and so on). One page on its own is only part of the chat.',
+      ],
+      [
+        'Only got a file called ',
+        'Telegram Export.html',
+        '? That export is encrypted. Export again with ',
+        'Encrypt Export',
+        ' turned off.',
+      ],
+      ['JSON and HTML both work. If your app offers ', 'Machine-readable JSON', ', pick it: its times are a little more exact.'],
     ],
   },
   {
@@ -85,7 +113,7 @@ export const HELP: HelpItem[] = [
     q: 'Can I do this on my phone?',
     mascot: 'mrt',
     a: [
-      'Not the export. Telegram’s phone apps can’t export chats, so you need Telegram Desktop on a laptop.',
+      'Not the export. Telegram’s phone apps can’t export chats, so you need Telegram on a laptop: Telegram Desktop, or the Mac App Store app.',
       'Open Yapped on your phone and tap “Send me the link” to send it to yourself for later. Once your story is made, you can watch and share it on your phone.',
     ],
   },
@@ -96,7 +124,7 @@ function paragraph(p: string | string[]): HTMLElement {
   return el('p', 'help-p', ...p.map((t, i) => (i % 2 ? el('b', '', t) : t)));
 }
 
-function clipEl({ name, alt }: { name: string; alt: string }): HTMLElement {
+function clipEl({ name, alt, height = 711 }: Clip): HTMLElement {
   const base = `${import.meta.env.BASE_URL}help/${name}`;
   // People who ask for less motion get the last frame as a still.
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -106,7 +134,7 @@ function clipEl({ name, alt }: { name: string; alt: string }): HTMLElement {
     img.alt = alt;
     img.loading = 'lazy';
     img.width = 600;
-    img.height = 711;
+    img.height = height;
     img.className = 'help-clip';
     return img;
   }
@@ -116,7 +144,7 @@ function clipEl({ name, alt }: { name: string; alt: string }): HTMLElement {
   v.autoplay = v.loop = v.muted = v.playsInline = true;
   v.preload = 'metadata';
   v.width = 600;
-  v.height = 711;
+  v.height = height;
   v.setAttribute('aria-label', alt);
   v.setAttribute('role', 'img');
   v.className = 'help-clip';

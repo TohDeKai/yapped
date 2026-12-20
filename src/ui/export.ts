@@ -23,6 +23,8 @@ async function snapshot(slide: Slide, index: number, year: number): Promise<Blob
   }
 }
 
+const fileName = (slide: Slide, index: number, year: number) => `yapped-${year}-${String(index + 1).padStart(2, '0')}-${slide.id}.png`;
+
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -36,7 +38,7 @@ function download(blob: Blob, name: string) {
 
 export async function shareSlide(slide: Slide, index: number, year: number): Promise<'shared' | 'downloaded'> {
   const blob = await snapshot(slide, index, year);
-  const name = `yapped-${year}-${String(index + 1).padStart(2, '0')}-${slide.id}.png`;
+  const name = fileName(slide, index, year);
   const file = new File([blob], name, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
@@ -50,10 +52,15 @@ export async function shareSlide(slide: Slide, index: number, year: number): Pro
   return 'downloaded';
 }
 
+/** Saves one slide as a PNG, skipping the share sheet. */
+export async function downloadSlide(slide: Slide, index: number, year: number): Promise<void> {
+  download(await snapshot(slide, index, year), fileName(slide, index, year));
+}
+
 export async function downloadAll(slides: Slide[], year: number): Promise<void> {
   for (let i = 0; i < slides.length; i++) {
     const blob = await snapshot(slides[i], i, year);
-    download(blob, `yapped-${year}-${String(i + 1).padStart(2, '0')}-${slides[i].id}.png`);
+    download(blob, fileName(slides[i], i, year));
     await new Promise((r) => setTimeout(r, 300)); // browsers throttle rapid downloads
   }
 }

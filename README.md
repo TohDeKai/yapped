@@ -23,6 +23,8 @@ npm run build        # static site in dist/, host anywhere
 npm run stats -- path/to/result.json roast   # print a deck (nice, roast or mix) in the terminal
 ```
 
+**Demo story editor (dev only).** With `npm run dev` running, open `http://localhost:5173/#demo` to build a deck by hand for marketing shots: edit every card's words, numbers, bars, lists, mascot and colour, rename everyone at once, and download 1080×1920 PNGs. Decks autosave in the browser and can be saved as a JSON file. The production build leaves it out.
+
 ## How it flows
 
 - **Groups:** after the drop, an optional "Which one is you?" step (likely bots are pre-ticked to

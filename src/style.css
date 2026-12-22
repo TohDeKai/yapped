@@ -218,6 +218,7 @@ button {
 }
 
 .drop {
+  position: relative; /* holds the hidden file input, which would otherwise stretch the page */
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -223,7 +223,15 @@ function help() {
   });
 }
 
+// The demo story editor, for marketing shots. Dev builds only: in a production
+// build import.meta.env.DEV is false, so this branch and its import are dropped.
+async function demo() {
+  const { renderDemo } = await import('./demo/editor');
+  nav.home(() => renderDemo(app));
+}
+
 async function route() {
+  if (import.meta.env.DEV && location.hash === '#demo') return demo();
   if (location.hash === '#about') return about();
   if (location.hash === '#help') return help();
   if (location.hash.startsWith('#s=')) {

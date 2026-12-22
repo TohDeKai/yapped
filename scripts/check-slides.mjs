@@ -87,9 +87,11 @@ for (let i = 0; i < ids.length; i++) {
     document.body.replaceChildren(n);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const out = [];
-    const frame = n.getBoundingClientRect();
+    // The slide is shrunk into the safe zone, so "the frame" is the shrunk slide, not the whole image.
+    const inner = n.querySelector(':scope > .slide');
+    const frame = inner.getBoundingClientRect();
     const name = (e) => `${e.className || e.tagName.toLowerCase()} "${e.textContent.trim().slice(0, 24)}"`;
-    for (const e of n.querySelectorAll('*')) {
+    for (const e of inner.querySelectorAll('*')) {
       const r = e.getBoundingClientRect();
       if (r.width && (r.bottom > frame.bottom + 1 || r.right > frame.right + 1)) out.push(`outside the frame: ${name(e)}`);
     }
@@ -100,7 +102,8 @@ for (let i = 0; i < ids.length; i++) {
     for (const e of n.querySelectorAll(`${oneLine}, ${oneLineToo}`)) {
       const cs = getComputedStyle(e);
       const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3;
-      if (e.getBoundingClientRect().height > line * 1.5) out.push(`wraps: ${name(e)}`);
+      // offsetHeight is in slide units, like the line height; the on-screen box is scaled down.
+      if (e.offsetHeight > line * 1.5) out.push(`wraps: ${name(e)}`);
     }
     for (const e of n.querySelectorAll('.li-text, .list-who, .shout, .vs-name, .tw-who, .paper-item'))
       if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off: ${name(e)}`);

@@ -9,6 +9,8 @@ import { el, mascotEl } from './dom';
 export interface Parts {
   cls?: string;
   parts: (HTMLElement | null)[];
+  /** Versus only: the colours of the top and bottom halves, painted edge to edge behind the shrunk slide. */
+  halves?: [string, string];
 }
 
 const top = (s: Slide, bigPx?: number) => {
@@ -71,7 +73,7 @@ export function versus(s: Slide): Parts {
     el('div', 'vs-badge', 'VS'),
     mascotEl(s.mascot, 'vs-mascot sticker'),
   );
-  return { parts: [el('div', 'kicker vs-kicker', s.kicker), root] };
+  return { parts: [el('div', 'kicker vs-kicker', s.kicker), root], halves: [ca, cb] };
 }
 
 // ---------- towers: two counts as tall bars ----------

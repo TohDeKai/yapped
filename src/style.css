@@ -1122,6 +1122,28 @@ body.busy .drop {
 
 /* ---------- slide (designed at 1080×1920) ---------- */
 
+/* The exported image: the slide's colour edge to edge, the slide shrunk into the safe zone (SAFE in slide.ts). */
+.story {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+  padding: 0;
+}
+.story > .slide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background: none;
+}
+.vs-bleed {
+  position: absolute;
+  inset: 0;
+}
+.slide .vs-half {
+  background: none;
+}
+
 .slide {
   --bg: var(--mint);
   --fg: var(--midnight);
@@ -1563,7 +1585,7 @@ body.busy .drop {
   text-overflow: ellipsis;
 }
 
-.slide.no-anim .mascot {
+.no-anim .mascot {
   animation: none;
 }
 
@@ -2097,7 +2119,7 @@ a.btn {
   box-shadow: 0 0 0 1px #ffffff1f;
 }
 
-.gallery-frame .slide {
+.gallery-frame .story {
   position: absolute;
   top: 0;
   left: 0;

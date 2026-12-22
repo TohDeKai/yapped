@@ -1,6 +1,10 @@
 // Renders one slide as a fixed 1080×1920 element, in the Yapped brand style:
 // stat on top, mascot in the middle, the roast in a speech bubble, then the
 // footer. The viewer scales it to fit; the exporter snapshots it at full size.
+//
+// The slide is laid out at 1080×1920, then shrunk into SAFE so TikTok's caption,
+// username and buttons (and Instagram's bars) don't cover it once it's posted.
+// The background still runs edge to edge.
 
 import type { ListRow, Slide, SlideList } from '../engine/stats';
 import { el, mascotEl } from './dom';
@@ -12,6 +16,27 @@ export const W = 1080;
 export const H = 1920;
 
 export { el, mascotEl } from './dom';
+
+/**
+ * Where the slide's content sits in the exported image. Keeps clear of TikTok's
+ * top tabs (~150px), the like/comment/share column on the right (~140px) and
+ * the caption and username at the bottom (~380px).
+ */
+export const SAFE = { x: 111, y: 150, k: 0.72 };
+
+/** Versus halves, drawn full bleed so their slant lines up with the shrunk slide. */
+function halvesBleed([ca, cb]: [string, string]): HTMLElement[] {
+  const { x, y, k } = SAFE;
+  // In slide units: the top half's slant runs from (0, 1060) to (1080, 784.4),
+  // the bottom half's from (0, 1135.6) to (1080, 860). See .vs-a / .vs-b.
+  const slope = (784.4 - 1060) / 1080;
+  const at = (y0: number, px: number) => (y + k * y0 + slope * (px - x)).toFixed(1);
+  const a = el('div', `vs-bleed vs-${ca}`);
+  a.style.clipPath = `polygon(0 0, ${W}px 0, ${W}px ${at(1060, W)}px, 0 ${at(1060, 0)}px)`;
+  const b = el('div', `vs-bleed vs-${cb}`);
+  b.style.clipPath = `polygon(0 ${at(1135.6, 0)}px, ${W}px ${at(1135.6, W)}px, ${W}px ${H}px, 0 ${H}px)`;
+  return [a, b];
+}
 
 /** "https://yapped2026.lol/" → "yapped2026.lol", for slides people read off a phone. */
 export const bareDomain = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -183,19 +208,22 @@ function classic(s: Slide, year: number): Parts {
 
 export function renderSlide(s: Slide, _index: number, year: number): HTMLElement {
   const kind = layoutOf(s);
-  const { cls = '', parts } =
-    kind === 'versus'
-      ? versus(s)
-      : kind === 'towers'
-        ? towers(s)
-        : kind === 'dots'
-          ? dots(s, year)
-          : kind === 'bubble'
-            ? bubble(s)
-            : kind === 'receipt'
-              ? receipt(s)
-              : classic(s, year);
-  const root = el(
+  const {
+    cls = '',
+    parts,
+    halves,
+  } = kind === 'versus'
+    ? versus(s)
+    : kind === 'towers'
+      ? towers(s)
+      : kind === 'dots'
+        ? dots(s, year)
+        : kind === 'bubble'
+          ? bubble(s)
+          : kind === 'receipt'
+            ? receipt(s)
+            : classic(s, year);
+  const slide = el(
     'div',
     `slide theme-${s.theme} slide-${s.id} layout-${kind}${cls}`,
     ...parts,
@@ -206,6 +234,10 @@ export function renderSlide(s: Slide, _index: number, year: number): HTMLElement
       el('span', 'cta', SITE_URL ? bareDomain(SITE_URL) : 'Make yours ↗'),
     ),
   );
+  slide.style.width = `${W}px`;
+  slide.style.height = `${H}px`;
+  slide.style.transform = `translate(${SAFE.x}px, ${SAFE.y}px) scale(${SAFE.k})`;
+  const root = el('div', `story theme-${s.theme} layout-${kind}`, ...(halves ? halvesBleed(halves) : []), slide);
   root.style.width = `${W}px`;
   root.style.height = `${H}px`;
   return root;

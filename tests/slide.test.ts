@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import type { Slide } from '../src/engine/stats';
-import { H, W, renderSlide } from '../src/ui/slide';
+import { H, SAFE, W, renderSlide } from '../src/ui/slide';
 
 const base: Slide = {
   id: 'stickers', // a classic-layout story
@@ -25,6 +25,26 @@ describe('renderSlide', () => {
     expect(el.style.width).toBe(`${W}px`);
     expect(el.style.height).toBe(`${H}px`);
     expect([W, H]).toEqual([1080, 1920]);
+  });
+
+  it('keeps the content clear of TikTok and Instagram overlays', () => {
+    // Roughly what TikTok covers on a 1080×1920 post: tabs on top, buttons on the right, caption at the bottom.
+    expect(SAFE.y).toBeGreaterThanOrEqual(140);
+    expect(SAFE.x).toBeGreaterThanOrEqual(60);
+    expect(SAFE.x + W * SAFE.k).toBeLessThanOrEqual(W - 140);
+    expect(SAFE.y + H * SAFE.k).toBeLessThanOrEqual(H - 380);
+    const root = renderSlide(base, 0, 2026);
+    const inner = root.querySelector<HTMLElement>(':scope > .slide')!;
+    expect(inner.style.transform).toBe(`translate(${SAFE.x}px, ${SAFE.y}px) scale(${SAFE.k})`);
+    expect(root.classList).toContain('theme-pink'); // so the background still runs edge to edge
+  });
+
+  it('paints versus halves edge to edge behind the shrunk slide', () => {
+    const vs = renderSlide({ ...base, id: 'reply-speed' }, 0, 2026);
+    const bleeds = [...vs.querySelectorAll<HTMLElement>(':scope > .vs-bleed')];
+    expect(bleeds).toHaveLength(2);
+    expect(bleeds[0]!.className).toBe(`vs-bleed ${vs.querySelector('.vs-a')!.classList[2]}`);
+    expect(bleeds[1]!.className).toBe(`vs-bleed ${vs.querySelector('.vs-b')!.classList[2]}`);
   });
 
   it('carries the brand footer without a hashtag', () => {

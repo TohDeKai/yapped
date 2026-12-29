@@ -27,6 +27,10 @@ describe('renderSlide', () => {
     expect([W, H]).toEqual([1080, 1920]);
   });
 
+  it('leaves the maker credit off the slides', () => {
+    expect(renderSlide(base, 0, 2026).outerHTML).not.toMatch(/tohdekai|built by/i);
+  });
+
   it('carries the brand footer without a hashtag', () => {
     const text = renderSlide(base, 0, 2026).querySelector('.footer')!.textContent!;
     expect(text).toContain('yapped.');

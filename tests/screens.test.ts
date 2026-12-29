@@ -65,6 +65,13 @@ describe('landing', () => {
     expect(el.querySelector('.fake-dialog')!.textContent).toMatch(/1 Jan 2025/);
   });
 
+  it.each([false, true])('credits de kai in the footer, in a new tab (phone: %s)', (phone) => {
+    const a = renderLanding({ phone }, handlers()).querySelector('footer a[href="https://www.tohdekai.com/"]')!;
+    expect(a.parentElement!.textContent).toBe('built by de kai');
+    expect(a.getAttribute('target')).toBe('_blank');
+    expect(a.getAttribute('rel')).toContain('noopener');
+  });
+
   describe('app switch', () => {
     beforeEach(() => sessionStorage.clear());
     const tab = (root: HTMLElement, name: RegExp) =>

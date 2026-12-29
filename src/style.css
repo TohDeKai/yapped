@@ -2153,8 +2153,34 @@ a.btn {
   color: #8a8a96;
 }
 
-.about-mail {
+.about-mail,
+.footer-link {
   color: #b8b8c4;
+}
+
+.footer-link:hover {
+  color: var(--mint);
+}
+
+.built-by {
+  margin: 0;
+}
+
+.about-footer .built-by {
+  margin-top: 8px;
+}
+
+.landing-footer {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 32px 28px;
+  font-size: 13px;
+  color: #8a8a96;
+}
+
+.is-phone .landing-footer {
+  padding: 0 18px 24px;
+  text-align: center;
 }
 
 @media (max-width: 720px) {

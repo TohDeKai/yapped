@@ -1,6 +1,7 @@
 // Full-page screens around the story: the landing page (laptop and phone
 // versions) and the laptop → phone hand-off. All copy goes in as text.
 
+import { PORTFOLIO_URL } from '../config';
 import type { Mascot } from '../engine/mascots';
 import { DEFAULT_STORIES, MAX_STORIES, MIN_STORIES, type Mode } from '../engine/stats';
 import { el, mascotEl } from './slide';
@@ -48,6 +49,14 @@ export function header(nav = false): HTMLElement {
     mark,
     nav ? el('nav', 'site-nav', link('Help', '#help', 'nav-link'), link('About', '#about', 'nav-link'), pill) : pill,
   );
+}
+
+/** Who made this, for the landing and About footers. */
+export function builtBy(): HTMLElement {
+  const a = link('de kai', PORTFOLIO_URL, 'footer-link');
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return el('p', 'built-by', 'built by ', a);
 }
 
 function privacyLine(text: string): HTMLElement {
@@ -386,7 +395,13 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
     );
   }
 
-  return el('div', `landing${state.phone ? ' is-phone' : ''}`, header(true), el('main', 'landing-main', hero, panel));
+  return el(
+    'div',
+    `landing${state.phone ? ' is-phone' : ''}`,
+    header(true),
+    el('main', 'landing-main', hero, panel),
+    el('footer', 'landing-footer', builtBy()),
+  );
 }
 
 // ---------- pick a mode ----------

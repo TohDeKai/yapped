@@ -86,6 +86,11 @@ describe('about page', () => {
     expect(groupTab.getAttribute('aria-selected')).toBe('true');
   });
 
+  it('credits de kai in the footer', () => {
+    const a = page().querySelector('footer.about-footer a[href="https://www.tohdekai.com/"]')!;
+    expect(a.parentElement!.textContent).toBe('built by de kai');
+  });
+
   it('is linked from the landing page', () => {
     const el = renderLanding({ phone: false }, { onFiles: () => {}, onSendLink: () => {}, onCopyLink: () => {} });
     expect(hrefs(el).filter((h) => h === '#about').length).toBe(2);

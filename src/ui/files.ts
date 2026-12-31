@@ -1,7 +1,7 @@
 // Gets files out of a drop: loose files, or a whole export folder. Only the
 // files Yapped can read are opened, so a folder full of photos stays fast.
 
-const WANTED = /\.(json|html?)$/i;
+const WANTED = /\.(json|html?|txt|zip)$/i;
 
 type Entry = {
   isFile: boolean;

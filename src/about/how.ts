@@ -22,7 +22,7 @@ export const HOW: Record<string, string> = {
   singlish: 'Lah, leh, lor, sia and friends, counted per person.',
   makan: 'Share of messages about food, and the hour they peak.',
   stickers: 'Stickers sent, and the emoji behind the favourite ones.',
-  'voice-notes': 'Total length of every voice note, and who sent more.',
+  'voice-notes': 'Total length of every voice note (or how many, if the export has no lengths), and who sent more.',
   photos: 'Photos shared, and who sent more.',
   'chaos-day': 'The single day with the most messages, against your daily average.',
   calls: 'Total time on calls, and who called more.',

@@ -948,8 +948,9 @@ const stickers = media('stickers', 'sticker', 5, 'Sticker personality', (ctx, c,
   `${ctx.name(top)} sent ${fmt(c[top])}. Words are overrated.`,
 ]);
 const voiceNotes = media('voice-notes', 'voice', 3, 'Voice notes', (ctx, c, top, dur) => [
-  fmtDuration(dur),
-  'of voice notes',
+  // WhatsApp exports and some Telegram ones don't say how long a voice note is.
+  dur > 0 ? fmtDuration(dur) : fmt(c[0] + c[1]),
+  dur > 0 ? 'of voice notes' : 'voice notes sent',
   `${ctx.name(top)} sent ${fmt(c[top])}. Podcast when?`,
 ]);
 const photos = media('photos', 'photo', 10, 'Camera roll', (ctx, c, top) => [

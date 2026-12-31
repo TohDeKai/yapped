@@ -5,6 +5,8 @@
 // Runs in the browser with DOMParser; nothing is uploaded.
 
 import { ExportError, checkExportSize } from './parse';
+import { pickChatFile, whatsappToExport } from './whatsapp-export';
+import { textFromZip } from './zip';
 
 type Raw = Record<string, any>;
 
@@ -20,9 +22,12 @@ const PAGE = /(?:^|[^a-z])messages(\d*)(?: ?\(\d+\))?\.html?$/i;
 
 /**
  * Which of the picked files to read: result.json if it's there, otherwise the
- * HTML pages in order. Says which page is missing when there's a gap.
+ * HTML pages in order, otherwise a WhatsApp zip or txt. Says which page is
+ * missing when there's a gap.
  */
-export function pickExportFiles<F extends PickedFile>(files: F[]): { kind: 'json'; file: F } | { kind: 'html'; pages: F[] } {
+export function pickExportFiles<F extends PickedFile>(
+  files: F[],
+): { kind: 'json'; file: F } | { kind: 'html'; pages: F[] } | { kind: 'whatsapp'; file: F } {
   const json =
     files.find((f) => /^result\.json$/i.test(f.name)) ?? (files.length === 1 && /\.json$/i.test(files[0].name) ? files[0] : undefined);
   if (json) return { kind: 'json', file: json };
@@ -32,12 +37,15 @@ export function pickExportFiles<F extends PickedFile>(files: F[]): { kind: 'json
     .map(({ f, n }) => ({ f, i: n[1] ? Number(n[1]) : 1 }))
     .sort((a, b) => a.i - b.i);
   if (pages.length === 0) {
+    const chat = pickChatFile(files.map((f) => f.name));
+    const whatsapp = files.find((f) => f.name === chat) ?? files.find((f) => /\.zip$/i.test(f.name));
+    if (whatsapp) return { kind: 'whatsapp', file: whatsapp };
     // Another HTML file, such as the encrypted export's "Telegram Export.html": read it so the error can explain.
     const html = files.find((f) => /\.html?$/i.test(f.name));
     if (html) return { kind: 'html', pages: [html] };
     // A lone file with another name: try it as JSON so the usual error explains.
     if (files.length === 1) return { kind: 'json', file: files[0] };
-    throw new ExportError('Couldn’t find result.json or messages.html in there. Drop the folder Telegram made, or the files inside it.');
+    throw new ExportError('Couldn’t find a chat in there. Drop the folder Telegram made, or WhatsApp’s zip.');
   }
   const seen = new Set(pages.map((p) => p.i));
   const last = pages[pages.length - 1].i;
@@ -436,11 +444,22 @@ function serviceAction(text: string, names: Map<string, string>): Raw {
  * into a result.json-shaped object for parseAnyExport.
  */
 export async function readExportFiles(files: PickedFile[], parse?: (html: string) => Document): Promise<unknown> {
-  if (files.length === 0) throw new ExportError('No file there. Drop result.json or the export folder.');
+  if (files.length === 0) throw new ExportError('No file there. Drop Telegram’s export folder or WhatsApp’s zip.');
   const picked = pickExportFiles(files);
   if (picked.kind === 'json') {
     checkExportSize(picked.file.size);
     return JSON.parse(await picked.file.text());
+  }
+  if (picked.kind === 'whatsapp') {
+    const { file } = picked;
+    if (!/\.zip$/i.test(file.name)) {
+      checkExportSize(file.size);
+      return whatsappToExport(await file.text(), file.name);
+    }
+    const text = await textFromZip(file as unknown as Blob, pickChatFile);
+    if (text === undefined)
+      throw new ExportError('There’s no WhatsApp chat in that zip. If it’s from Telegram, unzip it first and drop in the folder.');
+    return whatsappToExport(text, file.name);
   }
   checkExportSize(picked.pages.reduce((n, f) => n + f.size, 0));
   return htmlToExport(await Promise.all(picked.pages.map((f) => f.text())), parse);

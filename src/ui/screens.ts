@@ -56,13 +56,13 @@ function privacyLine(text: string): HTMLElement {
 
 // ---------- export how-to animation (12 s loop, CSS only) ----------
 
-/** Which Telegram app the export guide is for. */
-export type ExportApp = 'desktop' | 'mac';
+/** Which app the export guide is for: Telegram Desktop, Telegram for macOS or WhatsApp. */
+export type ExportApp = 'desktop' | 'mac' | 'whatsapp';
 
 const APP_KEY = 'yapped-export-app';
 
-function chatWindow(dots = '⋮'): HTMLElement {
-  const chats = ['Mum', 'Mei', 'Work group', 'Saved Messages'].map((n) =>
+function chatWindow(dots = '⋮', lastChat = 'Saved Messages'): HTMLElement {
+  const chats = ['Mum', 'Mei', 'Work group', lastChat].map((n) =>
     el('div', `fake-chat${n === 'Mei' ? ' on' : ''}`, el('span', 'fake-avatar'), n),
   );
   return el(
@@ -217,6 +217,113 @@ function macAnimation(): HTMLElement {
   );
 }
 
+function whatsappAnimation(): HTMLElement {
+  const s1 = el('div', 'sc s1', chatWindow('⋮', 'Badminton'), icon(CURSOR, 'cur c1'), caption(1, 'Open your chat in ', 'WhatsApp Web'));
+  const s2 = el(
+    'div',
+    'sc s2',
+    chatWindow('⋮', 'Badminton'),
+    el('div', 'fake-menu', el('div', '', 'Contact info'), el('div', '', 'Mute notifications'), el('div', 'on', 'Export chat')),
+    icon(CURSOR, 'cur c2'),
+    caption(2, 'Click ⋮, then ', 'Export chat'),
+  );
+  const s3 = el(
+    'div',
+    'sc s3',
+    chatWindow('⋮', 'Badminton'),
+    el('div', 'fake-dim'),
+    el(
+      'div',
+      'fake-dialog wa-dialog',
+      el('div', 'fake-dialog-title', 'Export chat'),
+      el('div', 'fake-radio', el('span', 'dot-off'), 'All messages'),
+      el('div', 'fake-radio on', el('span', 'dot-on'), 'Custom date range'),
+      el('div', 'fake-range', 'From: ', el('b', '', '1 Jan 2025'), ' to: today'),
+      el('div', 'fake-export', 'Export'),
+    ),
+    icon(CURSOR, 'cur c3w'),
+    caption(3, 'Pick a date range, start from ', '1 Jan 2025'),
+  );
+  const s4 = el(
+    'div',
+    'sc s4',
+    el(
+      'div',
+      'fake-folder',
+      el('div', 'fake-path', 'Downloads'),
+      el('div', '', 'cat.jpg'),
+      el('div', 'ghost-file', 'WhatsApp Chat - Mei.zip'),
+    ),
+    el(
+      'div',
+      'fake-drop',
+      mascotEl('yappy', 'fake-drop-mascot'),
+      el('div', 'brand-mark small', 'yapped', el('span', 'dot', '.')),
+      el('div', '', 'Drop the zip here'),
+    ),
+    el('div', 'drag', 'Chat.zip', icon(CURSOR)),
+    caption(4, 'Drag the ', 'zip', ' into Yapped'),
+  );
+  return animStage(
+    'Animation: open your chat in WhatsApp Web, choose Export chat from the three-dot menu, pick a custom date range starting from 1 January 2025, then drag the zip into Yapped',
+    s1,
+    s2,
+    s3,
+    s4,
+  );
+}
+
+const TAP = '<span class="tap-dot"></span>';
+
+/** The iPhone version, for people already on their phone. */
+function whatsappPhoneAnimation(): HTMLElement {
+  const phone = (...kids: HTMLElement[]) => el('div', 'wa-phone', ...kids);
+  const chat = () => [
+    el('div', 'wa-top', el('span', 'fake-avatar'), el('b', '', 'Mei')),
+    el('div', 'fake-msgs', el('div', 'fake-out', 'see u at 7 leh')),
+  ];
+  const s1 = el('div', 'sc s1', phone(...chat(), icon(TAP, 'tap t1')), caption(1, 'Tap ', 'their name', ' up top'));
+  const s2 = el(
+    'div',
+    'sc s2',
+    phone(
+      el('div', 'wa-info', el('span', 'fake-avatar'), el('b', '', 'Mei')),
+      el('div', 'wa-row', 'Starred messages'),
+      el('div', 'wa-row on', 'Export chat'),
+      el('div', 'wa-row', 'Clear chat'),
+      icon(TAP, 'tap t2'),
+    ),
+    caption(2, 'Scroll down, tap ', 'Export chat'),
+  );
+  const s3 = el(
+    'div',
+    'sc s3',
+    phone(
+      ...chat(),
+      el('div', 'wa-sheet', el('div', 'wa-row', 'With all media'), el('div', 'wa-row on', 'Without media')),
+      icon(TAP, 'tap t3'),
+    ),
+    caption(3, 'Pick ', 'Without media', ', save to Files'),
+  );
+  const s4 = el(
+    'div',
+    'sc s4',
+    phone(
+      el('div', 'wa-yapped', mascotEl('yappy', 'fake-drop-mascot'), el('div', 'brand-mark small', 'yapped', el('span', 'dot', '.'))),
+      el('div', 'wa-pick', 'Choose the zip'),
+      icon(TAP, 'tap t4'),
+    ),
+    caption(4, 'Choose the ', 'zip', ' in Yapped'),
+  );
+  return animStage(
+    'Animation: tap the name at the top of your WhatsApp chat, scroll down and tap Export chat, pick Without media and save it to Files, then choose the zip in Yapped',
+    s1,
+    s2,
+    s3,
+    s4,
+  );
+}
+
 // ---------- landing ----------
 
 export interface LandingState {
@@ -231,20 +338,33 @@ export interface LandingHandlers {
   onCopyLink: () => void;
 }
 
-function dropZone(onFiles: (f: File[]) => void): HTMLElement {
+/** What the drop zone asks for: [headline, what to choose]. */
+const DROP_COPY = {
+  telegram: ['Drag the export folder here', 'choose result.json or the messages files'],
+  whatsapp: ['Drag the WhatsApp zip here', 'choose the .zip or .txt'],
+  phone: ['Choose your WhatsApp export', 'the .zip or .txt you just saved'],
+} as const;
+
+interface DropZone {
+  el: HTMLElement;
+  ask: (what: keyof typeof DROP_COPY) => void;
+}
+
+function dropZone(onFiles: (f: File[]) => void): DropZone {
   const input = el('input') as HTMLInputElement;
   input.type = 'file';
   input.multiple = true;
-  input.accept = '.json,.html,.htm,application/json,text/html';
+  input.accept = '.json,.html,.htm,.zip,.txt,application/json,text/html,application/zip,text/plain';
   input.className = 'visually-hidden';
-  const zone = el(
-    'label',
-    'drop',
-    input,
-    icon(UPLOAD_ICON),
-    el('strong', '', 'Drag the export folder here'),
-    el('span', 'muted', 'or ', el('span', 'link', 'choose result.json or the messages files')),
-  );
+  const head = el('strong');
+  const or = el('span', '', 'or ');
+  const choose = el('span', 'link');
+  const zone = el('label', 'drop', input, icon(UPLOAD_ICON), head, el('span', 'muted', or, choose));
+  const ask: DropZone['ask'] = (what) => {
+    [head.textContent, choose.textContent] = DROP_COPY[what];
+    or.hidden = what === 'phone';
+  };
+  ask('telegram');
   input.addEventListener('change', () => input.files?.length && onFiles([...input.files]));
   zone.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -258,7 +378,7 @@ function dropZone(onFiles: (f: File[]) => void): HTMLElement {
       if (f.length) onFiles(f);
     });
   });
-  return zone;
+  return { el: zone, ask };
 }
 
 const STEPS: Record<ExportApp, [string, string, string][]> = {
@@ -276,56 +396,127 @@ const STEPS: Record<ExportApp, [string, string, string][]> = {
     ['Set From to ', '1 Jan 2025', ' to compare with last year.'],
     ['Drag the whole ', 'export folder', ' in below. Delete it once your story is made.'],
   ],
+  whatsapp: [
+    ['Open your chat in ', 'WhatsApp Web', ' or the Windows app.'],
+    ['Click ⋮ at the top right, then ', 'Export chat', '.'],
+    ['Pick a custom date range from ', '1 Jan 2025', ' to compare with last year.'],
+    ['Drag the ', 'zip', ' in below.'],
+  ],
 };
 
-const APP_NAME: Record<ExportApp, string> = { desktop: 'Telegram Desktop', mac: 'Telegram for macOS' };
+const APP_NAME: Record<ExportApp, string> = { desktop: 'Telegram Desktop', mac: 'Telegram for macOS', whatsapp: 'WhatsApp' };
+const ANIMATION: Record<ExportApp, () => HTMLElement> = { desktop: desktopAnimation, mac: macAnimation, whatsapp: whatsappAnimation };
 
-function savedApp(): ExportApp {
+const PHONE_STEPS: [string, string, string][] = [
+  ['Open your chat and tap ', 'their name', ' at the top. On Android, tap ⋮, then More.'],
+  ['Tap ', 'Export chat', ', then Without media.'],
+  ['Save it to ', 'Files', ' or Drive.'],
+  ['Choose that ', 'zip or txt', ' below.'],
+];
+
+const stepList = (steps: [string, string, string][]) =>
+  el(
+    'ol',
+    'steps',
+    ...steps.map(([a, b, c], i) => el('li', '', el('span', 'step-num', String(i + 1)), el('span', '', a, el('b', '', b), c))),
+  );
+
+function savedApp(): ExportApp | undefined {
   try {
-    return sessionStorage.getItem(APP_KEY) === 'mac' ? 'mac' : 'desktop';
+    const app = sessionStorage.getItem(APP_KEY);
+    return app && app in APP_NAME ? (app as ExportApp) : undefined;
   } catch {
-    return 'desktop';
+    return undefined;
   }
 }
 
-/** The app switch, the animation and the numbered steps, for whichever app is picked. */
-function exportGuide(): { tabs: HTMLElement; guide: HTMLElement } {
-  const guide = el('div', 'export-guide');
-  const apps: ExportApp[] = ['desktop', 'mac'];
-  const buttons = apps.map((app) => {
-    const b = button(APP_NAME[app], 'tab', () => show(app, true));
-    b.setAttribute('role', 'tab');
-    b.dataset.app = app;
-    return b;
-  });
-  function show(app: ExportApp, save = false) {
-    if (save) {
+/** A row of tabs that remembers the pick for this visit. */
+function appTabs(apps: [ExportApp, string][], start: ExportApp, onShow: (app: ExportApp) => void): HTMLElement {
+  const buttons = apps.map(([app, name]) => {
+    const b = button(name, 'tab', () => {
       try {
         sessionStorage.setItem(APP_KEY, app);
       } catch {
         /* private mode: just don't remember */
       }
-    }
+      show(app);
+    });
+    b.setAttribute('role', 'tab');
+    b.dataset.app = app;
+    return b;
+  });
+  function show(app: ExportApp) {
     buttons.forEach((b) => {
       const on = b.dataset.app === app;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
-    guide.dataset.app = app;
-    guide.replaceChildren(
-      app === 'mac' ? macAnimation() : desktopAnimation(),
-      el(
-        'ol',
-        'steps',
-        ...STEPS[app].map(([a, b, c], i) => el('li', '', el('span', 'step-num', String(i + 1)), el('span', '', a, el('b', '', b), c))),
-      ),
-    );
+    onShow(app);
   }
-  show(savedApp());
+  show(start);
   const tabs = el('div', 'tabs app-tabs', ...buttons);
   tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Which Telegram app are you using?');
+  tabs.setAttribute('aria-label', 'Which app is your chat in?');
+  return tabs;
+}
+
+/** The app switch, the animation and the numbered steps, for whichever app is picked. */
+function exportGuide(drop: DropZone): { tabs: HTMLElement; guide: HTMLElement } {
+  const guide = el('div', 'export-guide');
+  const tabs = appTabs(
+    (['desktop', 'mac', 'whatsapp'] as const).map((a) => [a, APP_NAME[a]]),
+    savedApp() ?? 'desktop',
+    (app) => {
+      guide.dataset.app = app;
+      const more =
+        app === 'whatsapp'
+          ? el('p', 'tip', 'On the Mac app or your phone? Open the chat’s info, then ', el('b', '', 'Export chat'), ', without media.')
+          : null;
+      guide.replaceChildren(ANIMATION[app](), stepList(STEPS[app]), ...(more ? [more] : []));
+      drop.ask(app === 'whatsapp' ? 'whatsapp' : 'telegram');
+    },
+  );
   return { tabs, guide };
+}
+
+/** On a phone, WhatsApp can export right there. Telegram needs a laptop. */
+function phonePanel(drop: DropZone, error: HTMLElement, h: LandingHandlers): HTMLElement {
+  const body = el('div', 'export-guide');
+  const whatsapp = () => {
+    drop.el.hidden = false;
+    drop.ask('phone');
+    return [el('h2', 'panel-title', 'Make yours right here'), whatsappPhoneAnimation(), stepList(PHONE_STEPS)];
+  };
+  const telegram = () => {
+    drop.el.hidden = true;
+    drop.ask('telegram');
+    const reveal = button('I already have result.json on this phone', 'link-btn', () => {
+      drop.el.hidden = false;
+      reveal.hidden = true;
+    });
+    return [
+      mascotEl('sloth', 'panel-mascot'),
+      el('h2', 'panel-title', 'Exporting needs a laptop'),
+      el('p', 'panel-sub', 'Telegram’s phone app can’t export chats. Send this link to yourself and open it on Telegram Desktop later.'),
+      el('p', 'tip', 'Tip: share it to ', el('b', '', 'Saved Messages'), ' in Telegram. It’ll be waiting when you open Desktop.'),
+      button('Send me the link', 'primary big', h.onSendLink),
+      button('Copy link', 'ghost big', h.onCopyLink),
+      reveal,
+    ];
+  };
+  const saved = savedApp() ?? 'whatsapp';
+  const tabs = appTabs(
+    [
+      ['whatsapp', 'WhatsApp'],
+      ['desktop', 'Telegram'],
+    ],
+    saved === 'mac' ? 'desktop' : saved,
+    (app) => {
+      body.dataset.app = app;
+      body.replaceChildren(...(app === 'whatsapp' ? whatsapp() : telegram()));
+    },
+  );
+  return el('section', 'panel', tabs, body, link('Stuck exporting? See the fixes →', '#help', 'about-link help-link'), drop.el, error);
 }
 
 export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElement {
@@ -341,7 +532,7 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
     el(
       'p',
       'hero-sub',
-      'See who yaps more, replies slower and laughs loudest in your Telegram chat this year, as slides ready for your Story.',
+      'See who yaps more, replies slower and laughs loudest in your Telegram or WhatsApp chat this year, as slides ready for your Story.',
     ),
     el('div', 'mascot-row', ...(['durian', 'owl', 'tick', 'gremlin', 'sloth'] as const).map((m) => mascotEl(m, 'mini-mascot'))),
     privacyLine(
@@ -354,26 +545,9 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
 
   let panel: HTMLElement;
   if (state.phone) {
-    drop.hidden = true;
-    const reveal = button('I already have result.json on this phone', 'link-btn', () => {
-      drop.hidden = false;
-      reveal.hidden = true;
-    });
-    panel = el(
-      'section',
-      'panel',
-      mascotEl('sloth', 'panel-mascot'),
-      el('h2', 'panel-title', 'Exporting needs a laptop'),
-      el('p', 'panel-sub', 'Telegram’s phone app can’t export chats. Send this link to yourself and open it on Telegram Desktop later.'),
-      el('p', 'tip', 'Tip: share it to ', el('b', '', 'Saved Messages'), ' in Telegram. It’ll be waiting when you open Desktop.'),
-      button('Send me the link', 'primary big', h.onSendLink),
-      button('Copy link', 'ghost big', h.onCopyLink),
-      reveal,
-      drop,
-      error,
-    );
+    panel = phonePanel(drop, error, h);
   } else {
-    const g = exportGuide();
+    const g = exportGuide(drop);
     panel = el(
       'section',
       'panel',
@@ -381,7 +555,7 @@ export function renderLanding(state: LandingState, h: LandingHandlers): HTMLElem
       g.tabs,
       g.guide,
       link('Stuck exporting? See the fixes →', '#help', 'about-link help-link'),
-      drop,
+      drop.el,
       error,
     );
   }

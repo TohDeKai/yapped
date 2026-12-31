@@ -1,4 +1,4 @@
-// The Help page: fixes for the ways a Telegram export goes wrong, so people
+// The Help page: fixes for the ways a Telegram or WhatsApp export goes wrong, so people
 // who get stuck before the first slide can get unstuck.
 
 import { REDDIT_URL } from '../config';
@@ -49,7 +49,7 @@ export const HELP: HelpItem[] = [
   },
   {
     id: 'help-no-export',
-    q: 'Can’t find “Export chat history”',
+    q: 'Can’t find Telegram’s “Export chat history”',
     mascot: 'ghost',
     a: [
       ['Open the chat, click ', '⋮', ' at the top right, and it should be in that menu.'],
@@ -58,6 +58,39 @@ export const HELP: HelpItem[] = [
         'Telegram Desktop',
         ' from desktop.telegram.org, or the Mac App Store app.',
       ],
+    ],
+  },
+  {
+    id: 'help-whatsapp',
+    q: 'How do I export a WhatsApp chat?',
+    mascot: 'yappy',
+    a: [
+      ['iPhone or Mac: open the chat, open its info by its name at the top, then ', 'Export chat', '. Pick ', 'Without media', '.'],
+      ['Android: open the chat, tap ⋮, then ', 'More', ' and ', 'Export chat', '. Pick ', 'Without media', '.'],
+      ['WhatsApp Web or Windows: open the chat, click ⋮, then ', 'Export chat', '. You can start it from ', '1 Jan 2025', '.'],
+      'Drop the zip or txt into Yapped as it is. No need to unzip.',
+    ],
+  },
+  {
+    id: 'help-whatsapp-blocked',
+    q: 'WhatsApp won’t let me export',
+    mascot: 'ice',
+    a: [
+      [
+        'Someone in the chat may have turned on ',
+        'Advanced Chat Privacy',
+        ', which blocks exports for everyone in it. It’s in the chat’s info. Ask before you switch it off.',
+      ],
+    ],
+  },
+  {
+    id: 'help-whatsapp-missing',
+    q: 'Why does my WhatsApp story skip some cards?',
+    mascot: 'magnet',
+    a: [
+      'WhatsApp leaves reactions and replies out of its exports, so there are no cards about those. Android doesn’t say which messages were photos or stickers either.',
+      ['Yapped reads WhatsApp’s own labels in ', 'English', ' only. In another language, calls and photos may be missed.'],
+      'Very long chats can lose their oldest messages when WhatsApp exports them.',
     ],
   },
   {
@@ -93,6 +126,7 @@ export const HELP: HelpItem[] = [
         'Encrypt Export',
         ' turned off.',
       ],
+      ['From WhatsApp, use the ', 'zip or txt', ' that Export chat made.'],
       ['JSON and HTML both work. If your app offers ', 'Machine-readable JSON', ', pick it: its times are a little more exact.'],
     ],
   },
@@ -113,7 +147,8 @@ export const HELP: HelpItem[] = [
     q: 'Can I do this on my phone?',
     mascot: 'mrt',
     a: [
-      'Not the export. Telegram’s phone apps can’t export chats, so you need Telegram on a laptop: Telegram Desktop, or the Mac App Store app.',
+      'WhatsApp, yes: export the chat, then open Yapped on the same phone and choose the file.',
+      'Telegram, not the export. Its phone apps can’t export chats, so you need Telegram on a laptop: Telegram Desktop, or the Mac App Store app.',
       'Open Yapped on your phone and tap “Send me the link” to send it to yourself for later. Once your story is made, you can watch and share it on your phone.',
     ],
   },
@@ -170,7 +205,7 @@ export function renderHelp(): HTMLElement {
     'section',
     'about-intro',
     el('h1', 'hero-title', 'Stuck? ', el('span', 'pink', 'Happens.')),
-    el('p', 'hero-sub', 'Telegram’s export has a few traps. Here’s the way out of each one.'),
+    el('p', 'hero-sub', 'Chat exports have a few traps. Here’s the way out of each one.'),
   );
   const footer = el('footer', 'about-footer', 'Still stuck? Ask on ', link('r/Yapped', REDDIT_URL, 'about-mail', true), '.');
   return el('div', 'about help', header(true), el('main', 'about-main', intro, el('section', 'help-list', ...HELP.map(itemEl)), footer));

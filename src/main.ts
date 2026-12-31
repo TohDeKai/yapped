@@ -27,7 +27,7 @@ const siteUrl = () => location.origin + location.pathname;
 
 function errorText(e: unknown): string {
   if (e instanceof ExportError) return e.message;
-  if (e instanceof SyntaxError) return 'That file isn’t a Telegram export Yapped can read. Drop the export folder, or result.json from it.';
+  if (e instanceof SyntaxError) return 'That file isn’t a chat export Yapped can read. Drop Telegram’s export folder or WhatsApp’s zip.';
   return `Something went wrong: ${(e as Error).message}`;
 }
 
@@ -44,7 +44,7 @@ function landing(error?: string) {
 
 function drawLanding(error?: string): undefined {
   const phone = isPhone();
-  const linkText = { title: 'Yapped: make your Telegram Wrapped on a laptop' };
+  const linkText = { title: 'Yapped: get your chat wrapped on a laptop' };
   app.replaceChildren(
     renderLanding(
       { phone, error },
@@ -191,7 +191,7 @@ async function handoff(story: SharedStory, who: string) {
   });
 }
 
-// Drop result.json or the export folder anywhere on the landing page.
+// Drop an export (folder, result.json or WhatsApp zip) anywhere on the landing page.
 window.addEventListener('dragover', (e) => {
   e.preventDefault();
   document.body.classList.add('dragging');

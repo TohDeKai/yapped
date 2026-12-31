@@ -2,7 +2,7 @@
 // from SITE_URL so the image and canonical URL are absolute, as scrapers need.
 
 export const PREVIEW = {
-  title: 'Yapped · your Telegram year in texts',
+  title: 'Yapped · your year in texts',
   description: 'Your chat, wrapped. See who yaps more, replies slower and laughs loudest. Runs in your browser.',
   image: 'og.png',
   imageAlt: 'Yappy, the Yapped mascot, next to the words: Your chat, wrapped. Your yap, exposed.',

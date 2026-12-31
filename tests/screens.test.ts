@@ -38,6 +38,10 @@ describe('handoff screen (laptop → phone)', () => {
 describe('landing', () => {
   const handlers = () => ({ onFiles: vi.fn(), onSendLink: vi.fn(), onCopyLink: vi.fn() });
 
+  const pickTab = (root: HTMLElement, name: RegExp) =>
+    [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((b) => name.test(b.textContent ?? ''))!.click();
+  beforeEach(() => sessionStorage.clear());
+
   it('on a laptop: shows the export steps, the animation and a drop zone', () => {
     const el = renderLanding({ phone: false }, handlers());
     expect(el.querySelector('.export-anim')).not.toBeNull();
@@ -102,9 +106,10 @@ describe('landing', () => {
     });
   });
 
-  it('on a phone: explains that exporting needs a laptop and offers to send the link', () => {
+  it('on a phone: explains that a Telegram export needs a laptop and offers to send the link', () => {
     const h = handlers();
     const el = renderLanding({ phone: true }, h);
+    pickTab(el, /Telegram/);
     expect(el.textContent).toMatch(/Exporting needs a laptop/);
     const send = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Send me the link')) as HTMLButtonElement;
     send.click();
@@ -113,10 +118,30 @@ describe('landing', () => {
 
   it('on a phone: still lets people pick a result.json they already have', () => {
     const el = renderLanding({ phone: true }, handlers());
+    pickTab(el, /Telegram/);
     const reveal = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('already have result.json')) as HTMLButtonElement;
     expect(el.querySelector('.drop')!.hasAttribute('hidden')).toBe(true);
     reveal.click();
     expect(el.querySelector('.drop')!.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('on a phone: starts on WhatsApp, with its steps and the file picker ready', () => {
+    const el = renderLanding({ phone: true }, handlers());
+    expect(el.querySelector('.steps')!.textContent).toMatch(/Export chat.*Without media/);
+    expect(el.querySelector('.export-anim')).not.toBeNull();
+    expect(el.querySelector('.drop')!.hasAttribute('hidden')).toBe(false);
+    expect(el.textContent).not.toMatch(/needs a laptop/);
+  });
+
+  it('on a laptop: the WhatsApp tab swaps the steps, the animation and what the drop zone asks for', () => {
+    const el = renderLanding({ phone: false }, handlers());
+    pickTab(el, /WhatsApp/);
+    expect(el.querySelector('.steps')!.textContent).toMatch(/Export chat.*1 Jan 2025.*zip/);
+    expect(el.querySelector('.wa-dialog')).not.toBeNull();
+    expect(el.querySelector('.drop')!.textContent).toMatch(/WhatsApp zip/);
+    expect((el.querySelector('input[type=file]') as HTMLInputElement).accept).toMatch(/\.zip,\.txt/);
+    pickTab(el, /Desktop/);
+    expect(el.querySelector('.drop')!.textContent).toMatch(/export folder/);
   });
 
   it('can show an error, as text', () => {

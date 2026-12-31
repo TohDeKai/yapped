@@ -80,7 +80,7 @@ function galleryEl(): HTMLElement {
 
 export function renderAbout(): HTMLElement {
   const facts: [string, string][] = [
-    ['No uploads.', 'Your own browser reads result.json. We have no server to send it to.'],
+    ['No uploads.', 'Your own browser reads the export. We have no server to send it to.'],
     ['Nothing is saved.', 'No accounts, no database, no cookies. Close the tab and it’s gone. We only count page views.'],
     [
       'Links keep your secrets.',
@@ -95,7 +95,7 @@ export function renderAbout(): HTMLElement {
     el(
       'p',
       'hero-sub',
-      'Yapped reads your Telegram export, counts the HAHAs, judges your reply speed and hands you a story. All of it happens on your device. We see nothing. We’d rather not.',
+      'Yapped reads your Telegram or WhatsApp export, counts the HAHAs, judges your reply speed and hands you a story. All of it happens on your device. We see nothing. We’d rather not.',
     ),
     el('ul', 'about-facts', ...facts.map(([b, t]) => el('li', '', el('b', '', b), ' ', t))),
   );
